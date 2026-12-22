@@ -92,6 +92,7 @@ function clients(){
  const db=initial()
  const member=id=>({id,phone:id===1?phone:'202555014'+id,sessions:[{key:'k',until:now+86400000}],coupons:[],devices:[{key:'k',subscription:{endpoint:'mock'+id}}]})
  db.members=[member(1),member(2),member(3),member(4)]
+ db.members[0].preferences={weekly:true,offers:false}
  db.members[1].preferences={weekly:false,offers:true}
  db.members[2].sessions[0].until=now
  db.members[3].invitation={id:'pending'}
@@ -115,7 +116,7 @@ test('Sunday reminders are limited to subscribed members. Only confirmed linked 
  for(let count=0;count<6;count++)assert.equal(stamp(db,{phone,count,delta:1}),undefined)
  assert.equal(db.members[0].coupons.length,1)
 })
-test('Custom notifications require explicit opt-in and confirmation, reject changed audiences and deduplicate retries',()=>{
+test('Custom notifications respect promotion settings, require confirmation and reject audience changes and duplicate sends',()=>{
  const db=clients(),key=pushSummary(db,now).key
  const f={title:'Opening',body:'Friday at 10',requestId:randomUUID(),key,confirmed:true}
  assert.throws(()=>reserveCampaign(db,{...f,confirmed:false},now))

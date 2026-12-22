@@ -354,3 +354,13 @@ header .brand b{font-weight:400}
 .client-password p{font-size:14px;margin:6px 0 12px}
 .client-password .line-link{margin-top:10px}
 #resetClient input{font-variant-numeric:tabular-nums;letter-spacing:.15em}
+.change-draft h2{margin-bottom:14px}
+.change-result{background:var(--paper);padding:14px 16px;border-left:2px solid var(--ink)}
+.change-result p+p{margin-top:4px;color:var(--muted);font-size:13px}
+.change-result b{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:3px}
+.change-push{display:flex;gap:9px;align-items:flex-start;margin:15px 0 20px}
+.change-push .icon{flex:none;width:17px;height:17px;margin-top:2px}
+.change-draft textarea{font-size:16px;line-height:1.45;field-sizing:content;min-height:7em;max-height:40dvh}
+.change-draft .primary[aria-disabled=true]{opacity:.45}
+.change-draft .hint{font-size:13px;text-align:center}
+.change-draft .row{margin-top:18px;border-top:1px solid var(--border);padding-top:16px}

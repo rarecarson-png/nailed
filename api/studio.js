@@ -1,7 +1,8 @@
-import {stamp,preferences,authenticate,memberFor,memberLifetime,requireMember,profile,rosterMember,issueReset,cancelReset,linkVisit,provisionClient,revokeInvitation,attachMember,rewardUpdates,subscribeClient,logoutMember} from '../lib/members.js'
+import {stamp,preferences,authenticate,memberFor,memberLifetime,requireMember,profile,rosterMember,issueReset,cancelReset,linkVisit,provisionClient,revokeInvitation,attachMember,subscribeClient,logoutMember} from '../lib/members.js'
 import {read,update} from '../lib/storage.js'
 import {planAfterSave} from '../lib/admin-reminders.js'
-import {check,hash,book,amend,archiveVisit,scheduleClient,receipt,validateConfig} from '../lib/rules.js'
+import {changeVisit,notifyChange} from '../lib/visit-updates.js'
+import {check,hash,book,scheduleClient,receipt,validateConfig} from '../lib/rules.js'
 import {publicData,pushTitle} from '../public/model.js'
 import {beginLogin,completeLogin,verifyResetCode,isAdmin,lifetime,challengeLifetime} from '../lib/auth.js'
 import {notify,bookingAlert,pushKeys,adminPushState,reserveCampaign,deliver} from '../lib/push.js'
@@ -137,6 +138,14 @@ export default async function handler(req,res){
        return provisionClient(db,f)
      }))
    }
+   if(f.action==='archiveVisit'||f.action==='amend'){
+     const result=await update(db=>{
+       requireAdmin(db,s)
+       return changeVisit(db,f)
+     })
+     const [contact]=await Promise.all([notifyChange(result),planAfterSave(result.reminders)])
+     return send({ok:true,contact})
+   }
    const reminders=await update(db=>{
      requireAdmin(db,s)
      switch(f.action){
@@ -150,18 +159,6 @@ export default async function handler(req,res){
        case 'revokeInvitation':revokeInvitation(db,f);break
        case 'linkVisit':linkVisit(db,f);break
        case 'scheduleClient':scheduleClient(db,f);break
-       case 'archiveVisit':{
-         const previous=db.bookings.find(x=>x.id===f.id)?.status
-         const b=archiveVisit(db,f)
-         if(previous!==b.status)return rewardUpdates(db,b,previous)
-         break
-       }
-       case 'amend':{
-         const previous=db.bookings.find(x=>x.id===f.id)?.status
-         const visit=amend(db,f)
-         rewardUpdates(db,visit,previous)
-         return db.devices.length?[visit]:[]
-       }
        case 'manual':{
          const {b,devices}=book(db,f,ip,undefined,true)
          return devices.length?[b]:[]
@@ -177,7 +174,7 @@ export default async function handler(req,res){
        default:check(false,'Unknown action.')
      }
    })
-   if(['manual','amend','subscribe'].includes(f.action))await planAfterSave(reminders)
+   if(['manual','subscribe'].includes(f.action))await planAfterSave(reminders)
    if(f.action==='logout')res.setHeader('Set-Cookie',[cookie('nailed_session','',0),cookie('nailed_proof','',0)])
    send({ok:true})
  }catch(e){

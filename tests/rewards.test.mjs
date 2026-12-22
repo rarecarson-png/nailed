@@ -176,11 +176,14 @@ test('The combined client Allow action saves both preferences with registration 
  assert.equal(pushSummary(db).offers,0)
 })
 
-test('Background reads and older registration requests leave prior preferences alone',()=>{
+test('Existing registrations without a preference default promotions on and respect a saved opt-out',()=>{
  const db=initial(),m=account(),sub={endpoint:'subscriber'}
  db.members=[m]
  subscribeClient(db,m,session,sub)
- assert.equal(profile(db,m,session).member.preferences.offers,false)
+ assert.equal(profile(db,m,session).member.preferences.offers,true)
+ assert.equal(pushSummary(db).offers,1)
+ m.preferences={weekly:false}
+ assert.equal(profile(db,m,session).member.preferences.offers,true)
  m.preferences={weekly:false,offers:false}
  subscribeClient(db,m,session,sub,'true')
  assert.deepEqual(profile(db,m,session).member.preferences,{offers:false,weekly:false})

@@ -1,6 +1,7 @@
 import {$,api,modal,show,esc,icon,toast,sms} from './ui.js'
 import {formatted,dateLabel,time,money} from './model.js'
 import {stars,filled} from './rewards.js'
+import {visitMessage} from './visit-message.js'
 
 const stampDate=n=>new Date(n).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'America/New_York'})
 function status(m){
@@ -10,7 +11,7 @@ function status(m){
 }
 export const contact=(phone,visit)=>`<div class="direct-contact">
  <a href="tel:+1${phone}" aria-label="Call ${formatted(phone)}">${icon('phone')} ${formatted(phone)}</a>
- <a href="${visit?sms(phone,'Hi! It’s Aniyah from Nailed. I’m reaching out about your appointment on '+dateLabel(visit.date)+' at '+time(visit.start)+'. '):'sms:+1'+phone}">${icon('message-circle')} Text</a>
+ <a href="${visit?sms(phone,visitMessage(visit)):'sms:+1'+phone}">${icon('message-circle')} Text</a>
 </div>`
 export const notes=b=>b.notes?`<p class="visit-note"><b>Notes</b> ${esc(b.notes)}</p>`:''
 export const pushCheck=active=>active?`<span class="push-check" role="img" aria-label="Push notifications on" title="Push notifications on">${icon('check')}</span>`:''

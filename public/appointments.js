@@ -1,6 +1,7 @@
 import {$,icon,esc,calendar,monthOf,moveMonth,modal,summary,sms,toast} from './ui.js'
 import {dateLabel,time,plusDay,categories,options,slots,duration,startBlocks,splitVisits,money} from './model.js'
 import {memberLoad,bookingMember,openAccount} from './member.js'
+import {visitTime} from './visit-message.js'
 
 const panel=$('#visitPane'),tabs=$('.visit-tabs')
 const route=()=>location.hash==='#appointments'?'appointments':location.hash==='#availability'?'availability':''
@@ -20,14 +21,17 @@ function myVisits(member,c,now){
   const pending=b.status==='Pending'
   const ref=`my ${b.service} on ${dateLabel(b.date)} at ${time(b.start)} ET (${b.id.slice(0,8)})`
   const text=what=>sms(c.phone,`Hi Aniyah! ${what}`)
-  return `<article class="visit-card">
+  const moved=b.lastChange?.kind==='moved'
+  return `<article class="visit-card" data-appointment="${esc(b.id)}">
+    ${moved?`<p class="was-moved"><b>New appointment time</b><br>Previously ${visitTime(b.lastChange)}</p>`:''}
     <div class="row"><b>${pending?'Pending deposit':'Confirmed'}</b><span>${money(b.deposit)} deposit ${b.depositReceived?'received':'due'}</span></div>
     <h3>${shortDate(b.date)}, ${b.date.slice(0,4)}</h3>
     <p class="visit-hours">${time(b.start)} – ${time(b.start+b.mins)} ET</p>
     <div class="visit-line"><b>${esc(b.service)}</b><b>${money(b.price,b.max)}</b></div>
     <p>${esc(b.detail)}${b.detail?' · ':''}${duration(b.mins)}</p><p>${esc(b.place)}</p>
     ${pending?`<p class="visit-payment">Send your ${money(b.deposit)} deposit by Zelle or Apple Pay. Text Aniyah for payment details and the address.</p>`:''}
-    <a class="primary" href="${text(pending?'Can you send the deposit details and address for '+ref+'?':'I have a question about '+ref+'.')}">${icon('message-circle')} ${pending?'Text Aniyah about my deposit':'Text Aniyah'}</a>
+    ${moved?`<a class="primary" data-confirm-time href="${text('The new time on '+visitTime(b)+' works for me. Thank you!')}">${icon('message-circle')} Text to confirm new time</a>`:''}
+    ${!moved||pending?`<a class="${moved?'line-link deposit-contact':'primary'}" href="${text(pending?'Can you send the deposit details and address for '+ref+'?':'I have a question about '+ref+'.')}">${icon('message-circle')} ${pending?'Text Aniyah about my deposit':'Text Aniyah'}</a>`:''}
     <div class="visit-requests">
     <a class="line-link" href="${text('Can I reschedule '+ref+'?')}">Request a new time</a>
     <a class="line-link" href="${text('I’d like to cancel '+ref+'. Please confirm.')}">Request cancellation</a></div>
@@ -41,7 +45,7 @@ function myVisits(member,c,now){
    </div><aside class="visit-sidebar">
     ${upcoming.length?`<h3>Changing your appointment</h3><p>${esc(c.policies[0])} Requests open a text to Aniyah. Your time stays booked until she confirms the change.</p><a class="line-link" href="#availability">Check availability ${icon('arrow-right')}</a>`:''}
     <h3>Booked as a guest?</h3><p>Use your private booking link or <a href="${sms(c.phone,'Hi Aniyah! Can you link my guest appointment to my Nailed account?')}">text Aniyah to link your visit</a>.</p>
-    ${previous.length?`<details class="member-past"><summary>Past & canceled (${previous.length})</summary>${previous.map(b=>`<div class="past-visit"><b>${b.status==='Canceled'?'Canceled':b.status==='Completed'?'Completed':'Past'}</b>${summary(b)}</div>`).join('')}</details>`:''}
+    ${previous.length?`<details class="member-past"><summary>Past & canceled (${previous.length})</summary>${previous.map(b=>`<div class="past-visit" data-appointment="${esc(b.id)}"><b>${b.status==='Canceled'?'Canceled':b.status==='Completed'?'Completed':'Past'}</b>${summary(b)}${b.status==='Canceled'?'<a class="line-link" href="#availability">Find a new time '+icon('arrow-right')+'</a>':''}</div>`).join('')}</details>`:''}
     <button class="line-link" data-account>My account & rewards ${icon('chevron-right')}</button>
    </aside></div>
   </div>`
@@ -55,6 +59,8 @@ function serviceChoices(c){
 
 export function visitTabs({read,refresh,start}){
  let day,month,service='',selected=null,loadId=0,last=''
+ let focusVisit=location.hash.match(/^#appointments\/([a-f0-9-]{36})$/i)?.[1]
+ if(focusVisit)history.replaceState(null,'',location.pathname+location.search+'#appointments')
  const show=html=>{if(panel.innerHTML!==html)panel.innerHTML=html}
  function calendarView(){
   const data=read(),{config:c,now,busy}=data
@@ -112,6 +118,17 @@ export function visitTabs({read,refresh,start}){
   if(!force&&last===key)return
   last=key
   show(name==='appointments'?myVisits(m,data.config,data.now):calendarView())
+  if(name==='appointments'&&focusVisit&&m){
+    const el=[...panel.querySelectorAll('[data-appointment]')].find(node=>node.dataset.appointment===focusVisit)
+    focusVisit=null
+    if(el){
+      const past=el.closest('details')
+      if(past)past.open=true
+      el.tabIndex=-1
+      el.focus({preventScroll:true})
+      requestAnimationFrame(()=>el.scrollIntoView({block:'center'}))
+    }
+  }
  }
  async function open(){
   const name=route(),run=++loadId
@@ -140,6 +157,12 @@ export function visitTabs({read,refresh,start}){
   if(route()==='appointments')open()
   else location.hash='appointments'
  }
+ navigator.serviceWorker?.addEventListener('message',({data})=>{
+   if(data?.type!=='visit-change')return
+   focusVisit=data.visitId
+   if(modal.open)modal.addEventListener('close',manage,{once:true})
+   else manage()
+ })
  document.addEventListener('nailed-visits',manage)
  document.addEventListener('nailed-member',()=>render())
  document.addEventListener('click',e=>{

@@ -1,6 +1,7 @@
 import {notifications,standalone} from './notifications.js'
 import {clients,contact,notes,listItem,clearRecent,clientFilter,pushCheck} from './clients.js'
 import {notificationsPage} from './send.js'
+import {showChangeDraft} from './change-draft.js'
 import {availability} from './availability.js'
 import {rangeLabel} from './hours.js'
 import {announcement,$,api,modal,show,esc,icon,logo,toast,sms,summary,monthOf,moveMonth,calendar} from './ui.js'
@@ -159,10 +160,18 @@ function archive(id){
  const b=state.bookings.find(b=>b.id===id)
  if(!b)return
  const action=b.archived?'Return this record to the schedule? The appointment status will stay the same.':
-  'Remove '+b.name+'’s visit on '+dateLabel(b.date)+' at '+time(b.start)+'? '+(active(b)?'This cancels the appointment and frees the time. Contact the client directly. ':'')+'The record stays in Clients.'
+  'Remove '+b.name+'’s visit on '+dateLabel(b.date)+' at '+time(b.start)+'? '+(active(b)?'This cancels the appointment and frees the time. '+(future(b)?changeHint(b)+' ':''):'')+'The record stays in Clients.'
  if(!confirm(action))return
  if(modal.open)modal.close()
  return changeClient({action:'archiveVisit',id,version:b.version,archived:!b.archived},b.archived?'Record restored':'Removed from schedule')
+}
+function changeHint(b){
+ return b.pushActive?'Nailed will send a push notification and prepare a text for you.':'Push is off for this visit. You’ll have a text ready to send.'
+}
+async function showSaved(result,msg){
+ if(result.contact)showChangeDraft(result.contact)
+ else toast(msg)
+ await load().catch(()=>toast('Saved. Refresh to see the latest schedule.'))
 }
 let changingClient=false
 async function changeClient(payload,msg){
@@ -170,9 +179,8 @@ async function changeClient(payload,msg){
  changingClient=true
  panel.inert=true
  try{
-  await api(payload)
-  await load()
-  toast(msg)
+  const result=await api(payload)
+  await showSaved(result,msg)
  }catch(e){toast(e.message);await load().catch(()=>{})}
  finally{panel.inert=false;changingClient=false}
 }
@@ -203,7 +211,7 @@ function scheduleInputs(d){
  return `<label>Date<input type="date" id="visitDate" required value="${d}" min="${d<state.now.today?d:state.now.today}" max="${state.now.through}"></label><label>Start time (Eastern)<select id="startTime" required></select></label>`
 }
 function editVisit(b,apply,restore=false){
- show(`<button class="back" data-visit="${b.id}">${icon('arrow-left')} Back</button><h2>${restore?'Reopen':'Edit'} appointment</h2><form id="visitForm">${contactInputs(b)}<div class="pair"><label>Price ($)<input type="number" min="0" max="9999" name="price" step="0.01" value="${b.price}" required></label><label>Minutes<input type="number" id="minutes" min="15" max="1440" name="mins" value="${b.mins}" required></label></div>${b.price!==b.max?`<label class="check"><input type="checkbox" name="final">Set final price instead of the ${money(b.price,b.max)} range</label>`:''}${scheduleInputs(restore&&b.date<state.now.today?state.now.today:b.date)}<button class="primary" type="submit">${restore?'Reopen as pending':'Save appointment'}</button></form>`)
+ show(`<button class="back" data-visit="${b.id}">${icon('arrow-left')} Back</button><h2>${restore?'Reopen':'Edit'} appointment</h2><form id="visitForm">${contactInputs(b)}<div class="pair"><label>Price ($)<input type="number" min="0" max="9999" name="price" step="0.01" value="${b.price}" required></label><label>Minutes<input type="number" id="minutes" min="15" max="1440" name="mins" value="${b.mins}" required></label></div>${b.price!==b.max?`<label class="check"><input type="checkbox" name="final">Set final price instead of the ${money(b.price,b.max)} range</label>`:''}${scheduleInputs(restore&&b.date<state.now.today?state.now.today:b.date)}<p class="hint">If you change the date or time, ${b.pushActive?'the client will get a push and you’ll have a text ready.':'a text will be ready to send.'}</p><button class="primary" type="submit">${restore?'Reopen as pending':'Save appointment'}</button></form>`)
  const recalc=startPicker(b,()=>+$('#minutes').value)
  $('#minutes').oninput=recalc
  $('#visitForm').onsubmit=e=>{
@@ -259,8 +267,8 @@ function visit(id){
  ${b.archived?`<button class="secondary" data-archive="${b.id}">Return record to schedule</button>`:`
  ${b.status==='Pending'?`<button class="primary" data-status="Confirmed">Confirm ${money(b.deposit)} deposit & booking</button>`:''}
  ${b.status==='Confirmed'?'<button class="primary" data-status="Completed">Mark completed</button><button class="secondary" data-status="Pending">Return to pending</button>':''}
- ${active(b)?`<button class="secondary" id="move">Reschedule</button><div id="moving" hidden><label>New date<input type="date" id="newdate" min="${state.now.today}" max="${state.now.through}" value="${b.date}"></label><label>New start time (Eastern)<select id="newtime"></select></label><button class="primary" id="reschedule">Save new time</button></div><button class="secondary bad" data-status="Canceled">Cancel appointment</button>`:''}
- <button class="secondary" id="editVisit">Edit details</button>${match?`<button id="linkVisit" class="secondary">Link to ${esc(match.name)}’s account</button>`:''}${!active(b)?'<button class="secondary" id="restore">Reopen appointment</button>':''}<p class="hint">Changes appear on the client’s private link. Text them directly about any change.</p><p class="error"></p>`}`)
+ ${active(b)?`<button class="secondary" id="move">Reschedule</button><div id="moving" hidden><label>New date<input type="date" id="newdate" min="${state.now.today}" max="${state.now.through}" value="${b.date}"></label><label>New start time (Eastern)<select id="newtime"></select></label><p class="hint">${changeHint(b)}</p><button class="primary" id="reschedule">${b.pushActive?'Save & notify client':'Save & prepare text'}</button></div><button class="secondary bad" data-status="Canceled">Cancel appointment</button>`:''}
+ <button class="secondary" id="editVisit">Edit details</button>${match?`<button id="linkVisit" class="secondary">Link to ${esc(match.name)}’s account</button>`:''}${!active(b)?'<button class="secondary" id="restore">Reopen appointment</button>':''}<p class="hint" id="visitHint">${active(b)?'When you reschedule or cancel, the change is saved right away. '+changeHint(b):'Changes appear on the client’s private booking link.'}</p><p class="error"></p>`}`)
  if(b.archived)return
  if(match)$('#linkVisit').onclick=()=>{
    if(!confirm('Share this appointment with '+match.name+' at '+match.phone+'? Check that this is the right client. They will see the visit in My Nailed and can receive reminders.'))return
@@ -268,24 +276,31 @@ function visit(id){
    changeClient({action:'linkVisit',id,version:b.version,phone:b.phone,code:match.code},'Appointment linked')
  }
  async function apply(status,newdate=b.date,start=b.start,change){
-   if(status==='Canceled'&&!confirm('Cancel this visit and release the time?'))return
+   if(status==='Canceled'&&!confirm('Cancel this visit and release the time? '+changeHint(b)))return
    modal.querySelectorAll('button').forEach(x=>x.disabled=true)
    try{
-    await api({action:'amend',id,version:b.version,status,date:newdate,start,change})
-    modal.close();await load();toast('Appointment updated')
+    const result=await api({action:'amend',id,version:b.version,status,date:newdate,start,change})
+    if(result.contact?.lastChange.kind==='moved'&&mode==='Day'){
+      date=result.contact.date;month=monthOf(date)
+    }
+    modal.close()
+    await showSaved(result,'Appointment updated')
    }catch(e){modal.querySelectorAll('button').forEach(x=>x.disabled=false);toast(e.message)}
  }
  $('#editVisit').onclick=()=>editVisit(b,apply)
  if($('#restore'))$('#restore').onclick=()=>editVisit(b,apply,true)
  modal.querySelectorAll('[data-status]').forEach(x=>x.onclick=()=>apply(x.dataset.status))
  if(active(b)){
-  $('#move').onclick=()=>{$('#moving').hidden=!$('#moving').hidden;$('#newdate').onchange()}
+  $('#move').onclick=()=>{$('#moving').hidden=!$('#moving').hidden;$('#visitHint').hidden=!$('#moving').hidden;$('#newdate').onchange()}
   $('#newdate').onchange=()=>{
     const times=slots(c,state.bookings.filter(x=>x.id!==id),$('#newdate').value,b.mins,state.now)
     $('#newtime').innerHTML=times.map(t=>`<option value="${t}">${time(t)}</option>`).join('')||'<option>No openings</option>'
     $('#reschedule').disabled=!times.length
   }
-  $('#reschedule').onclick=()=>apply(b.status,$('#newdate').value,+$('#newtime').value)
+  $('#reschedule').onclick=()=>{
+    if($('#newdate').value===b.date&&+$('#newtime').value===b.start)return toast('Choose a different time or date.')
+    apply(b.status,$('#newdate').value,+$('#newtime').value)
+  }
  }
 }
 function path(k){const p=k.split('.'),key=p.pop();return [p.reduce((o,n)=>o[n],draft),key]}

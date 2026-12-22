@@ -45,7 +45,7 @@ export function promptClient(){
  if(alerts.on())return
  card.innerHTML=`<button type="button" class="round" data-hide-invite aria-label="Dismiss">${icon('x')}</button>
   <h3>${member?'Stay updated':'Join Nailed'}</h3>
-  <p>${member?'Get promotions and messages from Aniyah, appointment reminders and weekly fill-in reminders.':'Earn 15% off with six stars, invite friends for 25% off, and get booking alerts.'}</p>
+  <p>${member?'Get promotions and messages from Aniyah, appointment changes and reminders, and weekly fill-in reminders.':'Earn 15% off with six stars, invite friends for 25% off, and get booking alerts.'}</p>
   ${member?'':accountButtons}
   ${standalone()?alerts.button('primary small'):'<button class="line-link" data-install>'+icon('smartphone')+' Add to Home Screen</button>'}`
  card.hidden=false
@@ -162,8 +162,14 @@ export async function openAccount(kind='join'){
 }
 document.addEventListener('click',async e=>{
  const target=e.target.closest('button')
- if(!target||!config)return
+ if(!target)return
  const d=target.dataset
+ // The installation guide must be available on the first tap, even while
+ // the public schedule and account are still loading.
+ if(!config){
+   if('notify' in d||'install' in d){requested=true;return alerts.open(true)}
+   return
+ }
  try{
   if('resume' in d&&resume){const finish=resume;resume=null;return finish(member)}
   if('hideInvite' in d)return dismiss()

@@ -91,3 +91,7 @@
  .open-month .day{min-height:39px}
  .visit-requests{flex-direction:column;align-items:flex-start}
 }
+.visit-card .was-moved{border-bottom:1px solid var(--border);padding-bottom:12px;margin-bottom:14px;font-size:13px}
+.was-moved b{font-size:15px;color:var(--ink)}
+.visit-card .deposit-contact{margin-top:14px;font-size:13px}
+[data-appointment]:focus{outline:1px solid var(--ink);outline-offset:4px}

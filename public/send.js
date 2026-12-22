@@ -23,7 +23,7 @@ export function notificationsPage(panel,state,load){
  </form><div class="box automation"><h3>Automatic reminders</h3>
  <button type="button" class="line-link subscribers-link" data-tab="1" data-client-filter="Notifications on">View subscribers ${icon('arrow-right')}</button>
  <p><b>Appointments</b> · ${countLabel(subscribers)} subscribed</p>
- <span>Sent the morning before each confirmed appointment linked to a client account.</span>
+ <span>Clients get changes and cancellations for linked visits and a reminder the morning before a confirmed appointment.</span>
  <p><b>Fill-ins</b> · ${countLabel(weekly)} subscribed</p>
  <span>Every Sunday morning, clients get a reminder to book a fill if it’s been 2–3 weeks.</span>
  <p><b>Your booking alerts</b></p>

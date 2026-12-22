@@ -9,10 +9,15 @@ self.addEventListener('notificationclick',e=>{
  e.waitUntil((async()=>{
   if(e.notification.data?.client){
    if(e.notification.data.booking)return self.clients.openWindow('/book')
+   const visitId=e.notification.data.visitId
    for(const client of await self.clients.matchAll({type:'window',includeUncontrolled:true})){
-    if(!new URL(client.url).pathname.startsWith('/admin')){await client.focus();client.postMessage('my-nailed');return}
+    if(!new URL(client.url).pathname.startsWith('/admin')){
+      await client.focus()
+      client.postMessage(visitId?{type:'visit-change',visitId}:'my-nailed')
+      return
+    }
    }
-   return self.clients.openWindow('/#appointments')
+   return self.clients.openWindow('/#appointments'+(visitId?'/'+encodeURIComponent(visitId):''))
   }
   const visitId=e.notification.data?.visitId
   for(const client of await self.clients.matchAll({type:'window',includeUncontrolled:true})){
