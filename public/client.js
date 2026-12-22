@@ -6,17 +6,18 @@ $('#logo').innerHTML=logo
 $('.ig').innerHTML=instagram
 const photos=[
  ['pink-hibiscus','Pink floral French tips with pearls and glitter'],
- ['flower-flames','Black and white flames, zebra tips and pink flowers'],
  ['pearls','Pearls and rose gold shells on blush almond nails'],
  ['tropical-fruit','Hand-painted citrus and papayas with pink blossoms'],
+ ['beach-day','Pink floral nails and a white knit sweater at the beach'],
  ['gold-turquoise','Gold-tipped almond nails with turquoise gems'],
- ['beach-day','Pink floral nails and a white knit sweater at the beach']
+ ['flower-flames','Black and white flames, zebra tips and pink flowers']
 ]
 let index=0,previewIndex=0
 const img=(n,attrs='')=>`<img ${attrs} src="/${photos[n][0]}.webp" alt="${photos[n][1]}">`
 const loop=n=>(n+photos.length)%photos.length
+const slideCount=photos.length/2
 function cycle(n){
- index=loop(n)
+ index=loop(n*2)
  for(const [offset,el] of [...document.querySelectorAll('.print')].entries()){
   const [file,alt]=photos[loop(index+offset)]
   const image=el.querySelector('img')
@@ -24,10 +25,12 @@ function cycle(n){
   image.alt=alt
   el.setAttribute('aria-label','View '+alt)
  }
- $('#pager').innerHTML=`<strong>${String(index+1).padStart(2,'0')}</strong><span style="--page:${(index+1)*100/photos.length}%"></span>${String(photos.length).padStart(2,'0')}`
+ const page=index/2+1
+ $('#pager').innerHTML=`<strong>${String(page).padStart(2,'0')}</strong><span style="--page:${page*100/slideCount}%"></span>${String(slideCount).padStart(2,'0')}`
+ // Keep one copy of each set on the page, even after a swipe.
+ $('#photoGrid').innerHTML=photos.map((photo,i)=>i===index||i===index+1?'':`<button data-photo="${i}" aria-label="View ${photo[1]}">${img(i,'loading="lazy" decoding="async"')}<span>${icon('arrow-up-right')}</span></button>`).join('')
 }
 cycle(0)
-$('#photoGrid').innerHTML=[3,2,5,4].map(i=>`<button data-photo="${i}" aria-label="View ${photos[i][1]}">${img(i,'loading="lazy" decoding="async"')}<span>${icon('arrow-up-right')}</span></button>`).join('')
 function preview(n){
  previewIndex=loop(n)
  show(`<div class="eyebrow">Nailed by Niyah</div><h2>Selected work</h2>${img(previewIndex,'id="gallerypic"')}<div class="row"><button class="round" data-slide="-1" aria-label="Previous photo">${icon('arrow-left')}</button><p>${previewIndex+1} / ${photos.length}</p><button class="round" data-slide="1" aria-label="Next photo">${icon('arrow-right')}</button></div><button class="primary" data-book>Book a set ${icon('arrow-up-right')}</button>`)
@@ -50,7 +53,7 @@ $('.prints').ontouchstart=e=>{touch=e.touches[0]}
 $('.prints').ontouchend=e=>{
  if(!touch)return
  const point=e.changedTouches[0],dx=point.clientX-touch.clientX
- if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(point.clientY-touch.clientY))cycle(index-Math.sign(dx))
+ if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(point.clientY-touch.clientY))cycle(index/2-Math.sign(dx))
  touch=null
 }
 function toggle(open){
@@ -164,18 +167,18 @@ function draw(n=step){
  html+=`<b class="label">${dateLabel(f.date)} · Start time</b><div class="slots">${available(f.date).map(t=>`<button class="slot" aria-pressed="${t===f.start}" data-time="${t}">${time(t)}</button>`).join('')}</div><div class="forward">${next('Your details')}</div>`
  }else html+='<p>No date selected. Choose an open day or try a different month.</p>'+msgLink()
  }else if(n===6){
- html+=`<h2>Your details</h2>${summary({...q(),date:f.date,start:f.start})}<form id="clientForm">${f.member?'':'<p class="booking-join">Guest booking is welcome. Sign up for stars and referral discounts. <button type="button" class="line-link" data-join-booking>Sign in or join</button></p>'}<label>Full name<input required name="name" autocomplete="name" minlength="2" maxlength="70" value="${esc(f.name)}"></label><label>Mobile number<input required type="tel" name="phone" ${f.member?'readonly':''} autocomplete="tel" placeholder="(555) 555-0123" maxlength="20" value="${esc(f.phone)}"></label><label>Design notes (optional)<textarea name="notes" rows="2" maxlength="500" placeholder="Shape, colors or inspiration">${esc(f.notes)}</textarea></label><input class="hide" name="company" tabindex="-1" autocomplete="off"><div class="deposit"><strong>Deposit due · ${money(c.deposit)}</strong><p>Use Zelle or Apple Pay at ${formatted(c.phone)}. Text Aniyah for the deposit and address. This is a request until she confirms it.</p></div><p class="error" role="alert"></p><button type="submit" class="primary">Request appointment ${icon('arrow-right')}</button></form>`
+ html+=`<h2>Your details</h2>${summary({...q(),date:f.date,start:f.start})}<form id="clientForm">${f.member?'':'<p class="booking-join">Guest booking is welcome. Sign up for stars and referral discounts. <span class="booking-actions"><button type="button" class="line-link" data-join-booking="join">Join now</button><button type="button" class="line-link" data-join-booking="clientLogin">Sign in</button></span></p>'}<label>Full name<input required name="name" autocomplete="name" minlength="2" maxlength="70" value="${esc(f.name)}"></label><label>Mobile number<input required type="tel" name="phone" ${f.member?'readonly':''} autocomplete="tel" placeholder="(555) 555-0123" maxlength="20" value="${esc(f.phone)}"></label><label>Design notes (optional)<textarea name="notes" rows="2" maxlength="500" placeholder="Shape, colors or inspiration">${esc(f.notes)}</textarea></label><input class="hide" name="company" tabindex="-1" autocomplete="off"><div class="deposit"><strong>Deposit due · ${money(c.deposit)}</strong><p>Use Zelle or Apple Pay at ${formatted(c.phone)}. Text Aniyah for the deposit and address. This is a request until she confirms it.</p></div><p class="error" role="alert"></p><button type="submit" class="primary">Request appointment ${icon('arrow-right')}</button></form>`
  }
  show(html)
  if(n===1)$('[data-next]').disabled=!f.accepted
  if(n===5&&f.date)$('[data-next]').disabled=f.start==null
  if(n===6){
   $('#clientForm').onsubmit=submit
-  if($('[data-join-booking]'))$('[data-join-booking]').onclick=()=>joinFromBooking()
+  for(const button of modal.querySelectorAll('[data-join-booking]'))button.onclick=()=>joinFromBooking(button.dataset.joinBooking)
  }
 }
-function joinFromBooking(){
- const detail={resume:m=>{
+function joinFromBooking(kind){
+ const detail={kind,resume:m=>{
    if(m)Object.assign(f,{member:true,name:m.name,phone:m.phone,coupon:m.coupons[0]?.id||''})
    draw(6)
  }}
@@ -236,7 +239,7 @@ document.addEventListener('click',async e=>{
  if('menu' in d){menuCat=+d.menu;menu();$('#menu').scrollIntoView();return}
  if('book' in d)return start(d.book===''?null:+d.book,d.pick)
  if('saved' in d)return lookup(localStorage.getItem('nailed.latest'))
- if('turn' in d)return cycle(index+Number(d.turn))
+ if('turn' in d)return cycle(index/2+Number(d.turn))
  if('photo' in d)return preview(Number(d.photo))
  if('slide' in d)return preview(previewIndex+Number(d.slide))
  if(el.matches('.left'))return preview(index)

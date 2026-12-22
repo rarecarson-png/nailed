@@ -24,6 +24,9 @@ header{padding-top:env(safe-area-inset-top)}
 .subnav button{padding:7px 13px;font-size:13px;background:var(--paper)}
 .subnav button[aria-pressed=true]{background:var(--ink);color:white}
 .settings{max-width:760px;margin:auto}
+.alert-settings{display:flex;flex-direction:column;align-items:flex-start}
+.alert-settings .line-link{margin-top:15px}
+@media(max-width:480px){.alert-settings .primary{width:100%;padding:0 10px}}
 .settings details{padding:0 20px}
 summary{cursor:pointer;font-weight:600}
 .settings summary{padding:18px 0}.settings summary small{display:block;color:var(--muted);font-weight:400;margin-left:16px}
@@ -138,6 +141,8 @@ header .brand b{font-weight:400}
 .month-cell.edited{background:var(--edited);box-shadow:inset 0 -3px var(--mark)}
 .month-cell.selected{outline:1.5px solid var(--ink);outline-offset:-1px;z-index:1}
 .month-cell button:focus-visible{outline-offset:-2px}
+#monthGrid button{transition:none;transform:none;-webkit-tap-highlight-color:transparent}
+.month-cell:not(.closed) [data-toggle-day] .icon{transform:rotate(45deg)}
 .cell-main{display:flex;align-items:start;flex-direction:column;padding:7px 0 6px 10px;width:100%;min-height:82px;text-align:left}
 .cell-main b{display:grid;place-items:center;line-height:1;height:24px;min-width:24px;margin-left:-4px;font-size:15px;font-weight:550}
 .is-today .cell-main b{background:var(--ink);color:white}

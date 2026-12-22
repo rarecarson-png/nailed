@@ -1,0 +1,118 @@
+import {api,icon,modal,show,toast} from './ui.js'
+
+export const standalone=()=>matchMedia('(display-mode: standalone)').matches||!!navigator.standalone
+const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1
+const android=/Android/.test(navigator.userAgent)
+const needsHome=()=>apple&&!standalone()
+const capable=()=>!needsHome()&&'serviceWorker'in navigator&&typeof window.Notification?.requestPermission==='function'&&'PushManager'in window
+const permission=()=>window.Notification?.permission
+const reg='serviceWorker'in navigator?navigator.serviceWorker.register('/sw.js').then(()=>navigator.serviceWorker.ready).catch(()=>null):Promise.resolve(null)
+window.addEventListener('beforeinstallprompt',event=>event.preventDefault())
+
+function steps(admin){
+ const name=admin?'Nailed Admin':'Nailed'
+ const first=android?'Open the browser menu and choose <b>Add to Home screen</b>.':'In Safari, tap '+icon('share')+' <b>Share</b>, then <b>Add to Home Screen</b>.'
+ return `<ol class="phone-steps">
+  <li>${icon('square-plus')}<span>${first} ${android?'':'If you see <b>Open as Web App</b>, turn it on.'} Tap <b>Add</b>.</span></li>
+  <li><img src="/${admin?'admin-':''}icon-180.png" alt=""><span>Open <b>${name}</b> from your Home Screen and sign in.</span></li>
+  <li>${icon('bell')}<span>${admin?'Go to <b>Settings</b>. ':'On the home page, '}${admin?'Tap':'tap'} <b>Allow notifications</b>, then choose <b>Allow</b> when asked.</span></li>
+ </ol>`
+}
+
+export function notifications({admin=false,signedIn,key,memberEnabled,changed,guestButtons=''}){
+ const name=admin?'Nailed Admin':'Nailed'
+ const description=admin?'Get an alert when a client requests an appointment.':'Get appointment updates and hear when you earn a coupon.'
+ let subscription,busy=false
+ const on=()=>!!subscription&&permission()==='granted'&&(admin||!!memberEnabled())
+ const label=()=>on()?'Manage notifications':'Allow notifications'
+ function refresh(){
+  for(const el of document.querySelectorAll('[data-notify] span'))el.textContent=label()
+ }
+ reg.then(async r=>{
+   subscription=await r?.pushManager?.getSubscription().catch(()=>null)
+   refresh()
+ }).catch(()=>{})
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()})
+ const button=(style='primary')=>`<button type="button" class="${style}" data-notify>${icon('bell')}<span>${label()}</span></button>`
+ function open(home=false){
+  const guide=needsHome()||home&&!standalone()
+  const blocked=permission()==='denied'
+  const account=signedIn()
+  let content=''
+  if(guide)content=steps(admin)
+  if(needsHome()){
+    content+='<button type="button" class="primary" data-close>Got it</button>'
+  }else if(!capable()){
+    content+='<p class="summary">Push notifications aren’t available in this browser. On iPhone, use iOS 16.4 or later and open the Home Screen icon.</p>'
+  }else if(blocked){
+    content+=`<p class="summary">Notifications are blocked. ${apple?'Open <b>Settings → Notifications → '+name+'</b> and turn on <b>Allow Notifications</b>.':'Allow notifications for this site in your browser settings.'} Then return here to finish setup.</p>
+    <button type="button" class="primary" data-recheck>Check again</button>`
+  }else if(!account){
+    content+=`<p>Sign in or join to get appointment updates and coupon alerts on this device.</p>${guestButtons}`
+  }else if(on()){
+    content+=`<p>Notifications are on for this device.</p><button type="button" class="primary" data-push>${icon('bell')} Send test notification</button>`
+  }else{
+    content+=`<p>${description} ${permission()==='granted'?'':'Choose <b>Allow</b> when prompted.'}</p><button type="button" class="primary" data-push>${icon('bell')} Allow notifications</button>`
+  }
+  if(!needsHome()&&account&&subscription&&(admin||memberEnabled()))content+='<button type="button" class="secondary" data-no-push>Turn off on this device</button>'
+  show(`<div id="pushSetup"><div class="eyebrow">${name}${guide?(android?' on Android':' on iPhone'):''}</div><h2>${guide?'Add to Home Screen':'Notifications'}</h2>
+   ${content}<p class="error" role="alert"></p>
+   ${!admin&&account?'<button class="line-link push-back" data-account>My Nailed</button>':''}</div>`)
+  const panel=modal.querySelector('#pushSetup')
+  for(const el of panel.querySelectorAll('[data-push],[data-no-push]'))el.onclick=()=>update(el,!el.hasAttribute('data-no-push'))
+  const retry=panel.querySelector('[data-recheck]')
+  if(retry)retry.onclick=()=>{if(permission()==='denied')panel.querySelector('.error').textContent='Notifications are still blocked on this device.';else open()}
+ }
+ async function update(el,enable){
+  if(busy)return
+  const setup=el.closest('#pushSetup')
+  const visible=()=>el.isConnected&&(!setup||modal.open)
+  busy=true
+  el.disabled=true
+  try{
+    if(enable){
+      if(!key())throw Error('Notifications are unavailable. Reopen '+name+' and try again.')
+      // Ask during the tap. Waiting for the service worker first can lose user activation.
+      if(permission()!=='granted'){
+       const result=await Notification.requestPermission()
+       if(result!=='granted'){
+         if(result==='denied'&&visible())open()
+         else toast('Notifications are off. You can allow them later.')
+         return
+       }
+      }
+    }
+    const registration=await reg
+    if(!registration?.pushManager)throw Error('Reopen '+name+' to finish setup.')
+    let sub=await registration.pushManager.getSubscription()
+    if(enable){
+      const raw=key().replace(/-/g,'+').replace(/_/g,'/')
+      sub??=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(raw),c=>c.charCodeAt(0))})
+      const r=await api({action:admin?'subscribe':'clientSubscribe',subscription:sub.toJSON()})
+      subscription=sub
+      changed?.(true)
+      if(admin)await api({action:'test',endpoint:sub.endpoint})
+      else if(!r.delivered)throw Error('Your test notification couldn’t be sent. Please try again.')
+    }else{
+      await api(admin?{action:'unsubscribe',endpoint:(sub||subscription)?.endpoint}:{action:'clientUnsubscribe'})
+      changed?.(false)
+      subscription=null
+      await sub?.unsubscribe()
+    }
+    if(setup&&visible())open()
+    toast(enable?'Test notification sent':'Notifications off on this device')
+  }catch(err){
+    if(visible()&&setup)setup.querySelector('.error').textContent=err.message
+    else toast(err.message)
+  }finally{
+    refresh()
+    busy=false
+    el.disabled=false
+  }
+ }
+ function allow(el){
+  if(!signedIn()||!capable()||permission()==='denied'||on())return open()
+  return update(el,true)
+ }
+ return {on,refresh,button,open,allow,getSubscription:()=>subscription}
+}

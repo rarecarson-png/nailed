@@ -1,3 +1,4 @@
+import {notifications,standalone} from './notifications.js'
 import {stars,filled} from './rewards.js'
 import {availability} from './availability.js'
 import {rangeLabel} from './hours.js'
@@ -9,8 +10,8 @@ $('#alerts').ariaLabel='Booking alerts'
 $('#logout').innerHTML=icon('log-out')
 const tabs=['Schedule','Clients','Prices','Hours','Settings','Pop-ups'],icons=['calendar-days','users','gem','clock','settings','message-circle']
 const panel=$('#panel')
-let state,c,tab=0,date,month,mode='Upcoming',draft,registration,sub,dirty=false
-const reg='serviceWorker' in navigator?navigator.serviceWorker.register('/sw.js').then(async()=>{registration=await navigator.serviceWorker.ready;sub=await registration.pushManager?.getSubscription()}).catch(()=>{}):Promise.resolve()
+let state,c,tab=0,date,month,mode='Upcoming',draft,dirty=false
+const alerts=notifications({admin:true,signedIn:()=>!!state,key:()=>state?.vapid})
 function signin(setup){
  $('#tabs').innerHTML=''
  $('#alerts').classList.add('hide')
@@ -90,6 +91,14 @@ async function load(silent=false){
  $('#alerts').classList.remove('hide')
  $('#logout').classList.remove('hide')
  render()
+ if(!silent&&standalone()&&window.Notification?.permission==='default'&&state.vapid&&!modal.open){
+  try{
+   if(!localStorage.getItem('nailed.admin.alertPrompt')){
+     localStorage.setItem('nailed.admin.alertPrompt','seen')
+     alerts.open()
+   }
+  }catch{}
+ }
 }
 let updateCalendar,savingHours=false
 function render(){
@@ -351,7 +360,10 @@ function settings(keep=false){
    <div class="box"><h3>Welcome pop-up</h3><p>The button takes clients to your service menu.</p>${input('Heading','announcements.title','text','maxlength="65"')}${input('Message','announcements.message','area')}${input('Button text','announcements.button','text','maxlength="35"')}<button class="secondary small" type="button" data-preview>Preview pop-up</button></div>
    <div class="box"><h3>Booking messages</h3><p>These optional notes appear alongside the deposit and address instructions.</p>${input('Before clients choose a service','announcements.bookingNote','area')}${input('After a request is submitted','announcements.afterNote','area')}</div>`
  }else{
-   body=`<h2>Studio settings</h2><div class="box"><h3>Booking details</h3>${input('Contact number (10 digits)','phone','tel','pattern="[0-9]{10}"')}${input('Non-refundable deposit ($)','deposit')}</div><div class="box"><h3>Policies</h3>${['Cancellations','Late arrivals','Nail prep','Fills & guests','Campus preparation'].map((label,i)=>input(label,'policies.'+i,'area')).join('')}</div><div class="box"><h3>Home Screen & alerts</h3><p>On iPhone, open this admin page in Safari. Tap Share, Add to Home Screen, then Add. Launch Nailed Admin from its pink N icon, sign in and turn on alerts.</p><button type="button" class="secondary" data-alerts>${icon('bell')} Booking alerts</button></div>`
+   body=`<h2>Studio settings</h2>
+   <div class="box alert-settings"><h3>Booking notifications</h3><p>Get an alert for each new appointment request. Client names and phone numbers stay off the lock screen.</p>
+   ${alerts.button()}${standalone()?'':'<button type="button" class="line-link" data-alerts>'+icon('smartphone')+' Add to Home Screen</button>'}</div>
+   <div class="box"><h3>Booking details</h3>${input('Contact number (10 digits)','phone','tel','pattern="[0-9]{10}"')}${input('Non-refundable deposit ($)','deposit')}</div><div class="box"><h3>Policies</h3>${['Cancellations','Late arrivals','Nail prep','Fills & guests','Campus preparation'].map((label,i)=>input(label,'policies.'+i,'area')).join('')}</div>`
  }
  panel.innerHTML='<form class="settings">'+body+'<div class="save"><p class="error"></p><button type="submit" class="primary wide">'+icon('save')+' Save changes</button></div></form>'
  const form=$('.settings')
@@ -373,43 +385,21 @@ function settings(keep=false){
   catch(e){btn.disabled=false;$('.error').textContent=e.message;if(e.status===401)await load()}
  }
 }
-async function alerts(){
- await reg
- const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)
- const installed=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone
- const can=registration&&state.vapid&&'Notification'in window&&'PushManager'in window&&(!ios||installed)
- show(`<div class="eyebrow">Nailed · Studio</div><h2>Booking alerts</h2><p>Get a notification when someone requests a time. Client names and phone numbers stay off the lock screen.</p>
- <div class="summary"><strong>On your iPhone</strong><br>Open this admin page in Safari on iOS 16.4 or later. Tap Share → Add to Home Screen → Add. Open Nailed Admin from your Home Screen, sign in and tap the bell.</div>
- ${can?`<button class="primary" id="enable">${icon('bell')} ${sub?'Send test alert':'Enable notifications'}</button>${sub?'<button class="secondary" id="disable">Turn off on this device</button>':''}`:'<p>Open the installed app or use a supported browser to turn on push notifications.</p>'}<p class="error"></p>`)
- if(!can)return
- $('#enable').onclick=async()=>{
-   $('#enable').disabled=true
-   try{
-    if(await Notification.requestPermission()!=='granted')throw Error('Allow notifications for Nailed in your device settings.')
-    const raw=state.vapid.replace(/-/g,'+').replace(/_/g,'/')
-    sub=await registration.pushManager.getSubscription()||await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(raw),ch=>ch.charCodeAt(0))})
-    await api({action:'subscribe',subscription:sub.toJSON()})
-    await api({action:'test',endpoint:sub.endpoint})
-    modal.close();toast('Test alert sent')
-   }catch(e){$('#modal .error').textContent=e.message;$('#enable').disabled=false}
- }
- if($('#disable'))$('#disable').onclick=async()=>{
-  try{await api({action:'unsubscribe',endpoint:sub.endpoint});await sub.unsubscribe();sub=null;modal.close();toast('Alerts turned off')}catch(e){toast(e.message)}
- }
-}
 function canLeave(){return !savingHours&&(!dirty||confirm('Discard unsaved changes?'))}
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}})
-$('#alerts').onclick=alerts
+$('#alerts').onclick=()=>alerts.open()
 $('#logout').onclick=async()=>{
  if(!canLeave())return
  dirty=false
+ const sub=alerts.getSubscription()
  try{await api({action:'logout',endpoint:sub?.endpoint});await sub?.unsubscribe().catch(()=>{});location.replace('/admin')}catch(e){toast(e.message)}
 }
 document.addEventListener('click',async e=>{
  const el=e.target.closest('button')
  if(!el||!state)return
  const d=el.dataset
- if('alerts' in d)return alerts()
+ if('alerts' in d)return alerts.open(true)
+ if('notify' in d)return alerts.allow(el)
  if('addVisit' in d)return addVisit()
  if('dismiss' in d)return modal.close()
  if('preview' in d)return show(announcement(draft.announcements))
@@ -463,4 +453,3 @@ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 document.addEventListener('visibilitychange',sync)
 setInterval(sync,45000)
 load().catch(e=>{panel.innerHTML='<div class="box"><h3>Studio unavailable</h3><p>'+esc(e.message)+'</p><a href="/admin" class="line-link">Try again</a></div>'})
-

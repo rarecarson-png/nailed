@@ -47,28 +47,55 @@ export function availability(panel,state,initial,callbacks){
     return `<div class="hour"><label class="check"><input type="checkbox" data-weekday="${i}" ${h?'checked':''}>${name}</label>${[0,1].map(j=>shiftInput(j,(h||[600,1080])[j],`aria-label="${name} ${j?'closing':'opening'}" data-weekday="${i}" ${h?'':'disabled'}`)).join('')}</div>`
    }).join('')}`
  }
- function grid(){
-  const end=moveMonth(month,1),offset=weekday(month),today=state.now.today
+ // A pointer or keyboard may still be on the toggle while hours change.
+ // Keep every day button mounted for the lifetime of this month.
+ const monthGrid=get('#monthGrid')
+ function buildMonth(today){
+  const end=moveMonth(month,1),offset=weekday(month)
   get('#monthName').textContent=dateLabel(month,{month:'long',year:'numeric'})
   get('[data-shift="-1"]').disabled=month<='2000-01-01'
   get('[data-shift="1"]').disabled=month>='2099-12-01'
   let html='<div class="outside"></div>'.repeat(offset),cells=offset
   for(let d=month;d<end;d=plusDay(d,1)){
-   const h=hoursOn(draft,d),past=d<today,visits=appointments(state.bookings,d),count=visits.length
-   const blocks=breaksOn(draft,d),changed=!past&&(!same(h,hoursOn(saved,d))||!same(breaksOn(saved,d),blocks)||!same(saved.dateHours[d],draft.dateHours[d]))
-   const cls=['month-cell',past?'past':'',!h?'closed':'',changed?'edited':'',d===date?'selected':'',d===today?'is-today':''].join(' ')
-   const booking=count?`<span class="day-count"><i></i>${count}<span> ${count===1?'visit':'visits'}</span></span>`:''
-   const label=dateLabel(d)+', '+rangeLabel(h)+', '+count+' appointments'+(blocks.length?', '+blocks.length+' breaks':'')+(changed?', edited':'')
-   html+=`<div class="${cls}">
-    <button type="button" class="cell-main" data-calendar-day="${d}" aria-label="${label}" aria-pressed="${d===date}" ${d===today?'aria-current="date"':''}>
-     <b>${Number(d.slice(-2))}</b><span class="cell-hours">${compact(h)}</span>
-     <span class="cell-activity">${booking}${blocks.length?`<span class="has-block" title="Blocked time">${icon('clock')}</span>`:''}</span>
+   html+=`<div class="month-cell">
+    <button type="button" class="cell-main" data-calendar-day="${d}" ${d===today?'aria-current="date"':''}>
+     <b>${Number(d.slice(-2))}</b><span class="cell-hours"></span>
+     <span class="cell-activity"></span>
     </button>
-    ${past?'':`<button type="button" data-toggle-day="${d}" title="${h?'Close':'Open'} ${dayName(d)}" aria-label="${h?'Close':'Open'} ${dateLabel(d)}">${icon(h?'x':'plus')}</button>`}
+    ${d<today?'':`<button type="button" data-toggle-day="${d}">${icon('plus')}</button>`}
    </div>`
    cells++
   }
-  get('#monthGrid').innerHTML=html+'<div class="outside"></div>'.repeat((7-cells%7)%7)
+  monthGrid.innerHTML=html+'<div class="outside"></div>'.repeat((7-cells%7)%7)
+  monthGrid.dataset.month=month
+  monthGrid.dataset.today=today
+ }
+ function grid(){
+  const today=state.now.today
+  if(monthGrid.dataset.month!==month||monthGrid.dataset.today!==today)buildMonth(today)
+  for(const main of monthGrid.querySelectorAll('[data-calendar-day]')){
+   const d=main.dataset.calendarDay,cell=main.parentElement,toggle=cell.querySelector('[data-toggle-day]')
+   const h=hoursOn(draft,d),past=d<today,count=appointments(state.bookings,d).length
+   const blocks=breaksOn(draft,d),changed=!past&&(!same(h,hoursOn(saved,d))||!same(breaksOn(saved,d),blocks)||!same(saved.dateHours[d],draft.dateHours[d]))
+   const label=dateLabel(d)+', '+rangeLabel(h)+', '+count+' appointments'+(blocks.length?', '+blocks.length+' breaks':'')+(changed?', edited':'')
+   const selected=String(d===date)
+   if(main.getAttribute('aria-label')===label&&main.getAttribute('aria-pressed')===selected)continue
+   cell.className=['month-cell',past?'past':'',!h?'closed':'',changed?'edited':'',d===date?'selected':'',d===today?'is-today':''].filter(Boolean).join(' ')
+   main.setAttribute('aria-label',label)
+   main.setAttribute('aria-pressed',selected)
+   main.querySelector('.cell-hours').textContent=compact(h)
+   const activity=main.querySelector('.cell-activity'),key=count+'-'+blocks.length
+   if(activity.dataset.key!==key){
+    const booking=count?`<span class="day-count"><i></i>${count}<span> ${count===1?'visit':'visits'}</span></span>`:''
+    activity.innerHTML=booking+(blocks.length?`<span class="has-block" title="Blocked time">${icon('clock')}</span>`:'')
+    activity.dataset.key=key
+   }
+   if(toggle){
+    const action=h?'Close ':'Open '
+    toggle.title=action+dayName(d)
+    toggle.setAttribute('aria-label',action+dateLabel(d))
+   }
+  }
  }
  function visits(){
   const list=appointments(state.bookings,date)
@@ -177,7 +204,6 @@ export function availability(panel,state,initial,callbacks){
   if(d.toggleDay){
    flipDay(draft,d.toggleDay,previous)
    select(d.toggleDay)
-   get('[data-toggle-day="'+date+'"]').focus({preventScroll:true})
    return
   }
   if('usual' in d){delete draft.dateHours[date];previous.delete(date);return draw()}

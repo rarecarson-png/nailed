@@ -2,6 +2,8 @@ import {copyFileSync,cpSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import sharp from 'sharp'
 mkdirSync('dist',{recursive:true})
 cpSync('public','dist',{recursive:true})
+// Frame one hand from the supplied two-view collage in every gallery size.
+await sharp('public/flower-flames.webp').extract({left:29,top:0,width:350,height:439}).webp({lossless:true}).toFile('dist/flower-flames.webp')
 let licenses=''
 for(const f of ['dm-sans','bodoni-moda']){
  const folder='node_modules/@fontsource-variable/'+f+'/'
@@ -9,7 +11,7 @@ for(const f of ['dm-sans','bodoni-moda']){
  if(f==='bodoni-moda')copyFileSync(folder+'files/'+f+'-latin-wght-italic.woff2','dist/'+f+'-italic.woff2')
  licenses+='\n'+f+'\n'+readFileSync(folder+'LICENSE','utf8')
 }
-const icons='arrow-left arrow-right arrow-up-right bell brush calendar-clock calendar-days calendar-plus calendar-x calendar camera check chevron-down chevron-left chevron-right circle-check clock-3 clock copy credit-card download flower gem graduation-cap hand heart lock log-out map-pin menu message-circle minus phone plus save settings smartphone trash-2 triangle-alert user users x search'.split(' ')
+const icons='arrow-left arrow-right arrow-up-right bell brush calendar-clock calendar-days calendar-plus calendar-x calendar camera check chevron-down chevron-left chevron-right circle-check clock-3 clock copy credit-card download flower gem graduation-cap hand heart lock log-out map-pin menu message-circle minus phone plus save settings share square-plus smartphone trash-2 triangle-alert user users x search'.split(' ')
 const symbols=icons.map(id=>'<symbol id="'+id+'" viewBox="0 0 24 24">'+readFileSync('node_modules/lucide-static/icons/'+id+'.svg','utf8').replace(/^[^]*?<svg[^>]*>/,'').split('</svg>')[0]+'</symbol>')
 writeFileSync('dist/icons.svg','<svg xmlns="http://www.w3.org/2000/svg">'+symbols.join('')+'</svg>')
 writeFileSync('dist/licenses.txt',licenses+'\nLucide\n'+readFileSync('node_modules/lucide-static/LICENSE','utf8'))
