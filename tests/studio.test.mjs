@@ -72,3 +72,49 @@ test('simultaneous requests cannot both reserve the same time',async()=>{
   assert.equal((await read()).db.bookings.length,1)
  } finally{process.chdir(old);await rm(dir,{recursive:true,force:true})}
 })
+test('new types can be added and retired without changing existing visits',()=>{
+ const db=initial(),add=structuredClone(db.config)
+ add.services.push({id:'studio-special',name:'Studio special',description:'A limited appointment',group:1,active:true,price:88,mins:150,campus:false})
+ db.config=validateConfig(add,db.config,db.bookings)
+ const request={...f,cat:1,service:'studio-special',length:0,revision:2}
+ assert.equal(quote(db.config,{...request,cat:2}),null)
+ const {b}=book(db,request,'sample',now)
+ const remove=structuredClone(db.config)
+ remove.services.pop()
+ db.config=validateConfig(remove,db.config,db.bookings)
+ assert.equal(quote(db.config,request),null)
+ assert.equal(b.price,88);assert.equal(b.mins,150)
+ assert.throws(()=>book(db,{...request,start:960},'test',now))
+})
+test('invalid edits cannot publish unsafe or incomplete menus',()=>{
+ const db=initial()
+ for(const change of [
+  c=>c.services[0].mins=0,
+  c=>c.services[0].price=-1,
+  c=>c.services[0].description='',
+  c=>c.services.push({...c.services[0],id:'duplicate'}),
+  c=>c.services[0].id='"><script>',
+  c=>c.services=[],
+  c=>c.lengths[2].mins=10,
+  c=>{c.announcements.enabled=true;c.announcements.message=''}
+ ]){
+   const c=structuredClone(db.config);change(c)
+   assert.throws(()=>validateConfig(c,db.config,[]))
+   assert.equal(db.config.revision,1)
+ }
+})
+test('manual visits support updates and cannot be extended through another client',()=>{
+ const db=initial()
+ const {b}=book(db,{...f,accepted:false,confirmed:true},'owner',now,true)
+ assert.equal(b.status,'Confirmed')
+ book(db,{...f,start:780},'another',now)
+ assert.throws(()=>amend(db,{...b,change:{...b,mins:240}},now))
+ assert.equal(b.mins,180)
+ amend(db,{...b,change:{...b,price:95,final:true}},now)
+ assert.equal(b.max,95)
+})
+test('design notes may be omitted and a private lookup still works',()=>{
+ const db=initial(),{b}=book(db,{...f,notes:undefined},'sample',now)
+ assert.equal(b.notes,'')
+ assert.equal(receipt(b).status,'Pending')
+})

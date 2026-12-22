@@ -1,6 +1,9 @@
 {
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "redirects": [
+    {"source": "/", "has": [{"type": "host", "value": "nailedbyniyahh-admin.vercel.app"}], "destination": "/admin", "permanent": false}
+  ],
   "rewrites": [
     {
       "source": "/admin",

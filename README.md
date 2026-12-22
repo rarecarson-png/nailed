@@ -1,6 +1,6 @@
 # Nailed by Niyah
 
-Mobile booking site and private studio calendar for a single nail artist in Fort Mill, SC. The booking site runs at /, the booking flow starts at /book, and the owner dashboard runs at /admin.
+Mobile booking site and private studio calendar for a single nail artist in Fort Mill, SC. The [client site](https://nailedbyniyahh.vercel.app/) displays the current menu. The [owner dashboard](https://nailedbyniyahh-admin.vercel.app/admin) shares the same private schedule. The root of the admin domain redirects to /admin. A direct booking link starts at /book.
 
 ## Running locally
 
@@ -24,7 +24,8 @@ Production uses studio/v1.json. Other Vercel environments use a separate preview
 2. Clients must accept the policies first. Each request reserves the full selected time until canceled. The client can text Aniyah for payment instructions and the exact address. Keep deposits and addresses out of the public menu. A lookup link shows only appointment details and status.
 3. On receipt of the deposit, mark the request confirmed. Review unpaid requests and cancel stale ones manually. Contact clients directly when moving or canceling their time. Client status links reflect the change on reopening. This is a standalone calendar with no Acuity import, automated text messages or payment processing.
 4. To receive new request alerts on an iPhone running iOS 16.4 or newer, visit /admin in Safari, choose Share, Add to Home Screen and Add. Open Nailed from its icon, sign in, tap the bell and enable notifications. A test notification is sent to that device. Signing out removes its subscription.
-5. Review the client list and upcoming schedule in the dashboard. Client names, notes and phone numbers require an authenticated session. Session cookies expire after 30 days. Keep the private booking store and Vercel access limited to authorized people.
+5. Under Prices, add services or edit their descriptions, categories, prices, time blocks and available upgrades. Hide seasonal services or remove them and save. The client page refreshes when reopened or when it returns to focus. Under Pop-ups, preview an optional welcome message, edit booking notes or turn off all pop-ups. With pop-ups off, the policy review and all booking steps open inline.
+6. Review the client list and upcoming schedule in the dashboard. Client names, notes and phone numbers require an authenticated session. Session cookies expire after 30 days. Keep the private booking store and Vercel access limited to authorized people.
 
 ## Assets
 

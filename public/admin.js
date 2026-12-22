@@ -1,10 +1,10 @@
-import {$,api,modal,show,esc,icon,logo,toast,sms,summary,monthOf,moveMonth,calendar} from './ui.js'
-import {dateLabel,dayNames,duration,formatted,money,time,slots} from './model.js'
-$('#logo').innerHTML=logo
+import {announcement,$,api,modal,show,esc,icon,logo,toast,sms,summary,monthOf,moveMonth,calendar} from './ui.js'
+import {categories,options,quote,useLength,useArt,useRemoval,dateLabel,dayNames,duration,formatted,money,time,slots} from './model.js'
+$('#logo').innerHTML=logo.replace('href="/"','href="/admin"')
 $('#alerts').innerHTML=icon('bell')+' <span class="full">Booking alerts</span>'
 $('#alerts').ariaLabel='Booking alerts'
 $('#logout').innerHTML=icon('log-out')
-const tabs=['Schedule','Clients','Prices','Hours','Settings'],icons=['calendar-days','users','gem','clock','settings']
+const tabs=['Schedule','Clients','Prices','Hours','Settings','Pop-ups'],icons=['calendar-days','users','gem','clock','settings','message-circle']
 const panel=$('#panel')
 let state,c,tab=0,date,month,mode='Upcoming',draft,registration,sub,dirty=false
 const reg='serviceWorker' in navigator?navigator.serviceWorker.register('/sw.js').then(async()=>{registration=await navigator.serviceWorker.ready;sub=await registration.pushManager?.getSubscription()}).catch(()=>{}):Promise.resolve()
@@ -48,7 +48,7 @@ function schedule(){
  const all=state.bookings,up=all.filter(x=>active(x)&&future(x)),pending=all.filter(x=>x.status==='Pending')
  const lists={Upcoming:up,Day:all.filter(x=>x.date===date),Pending:pending,All:all}
  const entries=lists[mode]
- panel.innerHTML=`<div class="row"><h2>Your schedule</h2><button class="secondary small" data-reload>Refresh</button></div><div class="schedule"><div><div class="box">${calendar(month,date,d=>all.some(b=>b.date===d&&active(b)),state.now,true)}<p>Pink dots mark booked days. All times are Eastern.</p><button class="secondary wide small" data-today>Today</button></div><div class="box"><h3>${c.open?'Bookings open':'Bookings paused'}</h3><p>${pending.length} awaiting deposit · ${up.length} upcoming</p><button class="line-link" data-tab="3">Manage availability ${icon('arrow-right')}</button></div></div><div class="box agenda"><div class="row"><strong>${mode==='Day'?dateLabel(date):mode+' appointments'}</strong><a class="round" aria-label="Add appointment via client page" href="/book">${icon('calendar-plus')}</a></div><div class="subnav">${Object.keys(lists).map(m=>`<button data-mode="${m}" aria-pressed="${m===mode}">${m}${m==='Pending'?' ('+pending.length+')':''}</button>`).join('')}</div>${entries.map(item).join('')||'<p class="hint">No appointments here yet.</p>'}${mode==='Day'?c.blocks.filter(b=>b.date===date).map(b=>`<p class="hint">Blocked · ${time(b.start)} – ${time(b.start+b.mins)}</p>`).join(''):''}</div></div>`
+ panel.innerHTML=`<div class="row"><h2>Your schedule</h2><button class="primary small" data-add-visit>${icon("plus")} Add visit</button></div><div class="schedule"><div><div class="box">${calendar(month,date,d=>all.some(b=>b.date===d&&active(b)),state.now,true)}<p>Pink dots mark booked days. All times are Eastern.</p><button class="secondary wide small" data-today>Today</button></div><div class="box"><h3>${c.open?'Bookings open':'Bookings paused'}</h3><p>${pending.length} awaiting deposit · ${up.length} upcoming</p><button class="line-link" data-tab="3">Manage availability ${icon('arrow-right')}</button></div></div><div class="box agenda"><div class="row"><strong>${mode==='Day'?dateLabel(date):mode+' appointments'}</strong><button class="line-link" data-reload>Refresh</button></div><div class="subnav">${Object.keys(lists).map(m=>`<button data-mode="${m}" aria-pressed="${m===mode}">${m}${m==='Pending'?' ('+pending.length+')':''}</button>`).join('')}</div>${entries.map(item).join('')||'<p class="hint">No appointments here yet.</p>'}${mode==='Day'?c.blocks.filter(b=>b.date===date).map(b=>`<p class="hint">Blocked · ${time(b.start)} – ${time(b.start+b.mins)}</p>`).join(''):''}</div></div>`
 }
 function clients(){
  panel.innerHTML=`<div class="row"><h2>Your clients</h2><button class="secondary small" data-reload>Refresh</button></div><div class="box"><label>Search by name or phone<input id="search" type="search" placeholder="Find a client"></label><div id="contacts"></div></div>`
@@ -63,21 +63,93 @@ function clients(){
  }
  $('#search').oninput()
 }
+function contactInputs(b={}){
+ return `<label>Client name<input name="name" required minlength="2" maxlength="70" value="${esc(b.name)}"></label><label>Mobile number<input name="phone" required type="tel" maxlength="20" value="${esc(b.phone)}"></label><label>Notes<textarea name="notes" maxlength="500" rows="2">${esc(b.notes)}</textarea></label>`
+}
+function startPicker(b,minutes){
+ const select=$('#startTime')
+ const dateInput=$('#visitDate')
+ function recalc(){
+  const times=slots(c,state.bookings.filter(x=>x.id!==b.id),dateInput.value,minutes(),state.now)
+  if(b.id&&b.status!=='Canceled'&&dateInput.value===b.date&&minutes()===b.mins&&!times.includes(b.start))times.push(b.start)
+  const fixed=(select.value===''?b.start:+select.value)
+  select.innerHTML=times.map(t=>`<option value="${t}" ${fixed===t?'selected':''}>${time(t)}</option>`).join('')||'<option value="">No openings</option>'
+  $('#visitForm [type=submit]').disabled=!times.length
+ }
+ dateInput.oninput=recalc
+ recalc()
+ return recalc
+}
+function scheduleInputs(d){
+ return `<label>Date<input type="date" id="visitDate" required value="${d}" min="${d<state.now.today?d:state.now.today}" max="${state.now.through}"></label><label>Start time (Eastern)<select id="startTime" required></select></label>`
+}
+function editVisit(b,apply,restore=false){
+ show(`<button class="back" data-visit="${b.id}">${icon('arrow-left')} Back</button><h2>${restore?'Reopen':'Edit'} appointment</h2><form id="visitForm">${contactInputs(b)}<div class="pair"><label>Price ($)<input type="number" min="0" max="9999" name="price" value="${b.price}" required></label><label>Minutes<input type="number" id="minutes" min="15" max="1440" name="mins" value="${b.mins}" required></label></div>${b.price!==b.max?`<label class="check"><input type="checkbox" name="final">Set final price instead of the ${money(b.price,b.max)} range</label>`:''}${scheduleInputs(restore&&b.date<state.now.today?state.now.today:b.date)}<button class="primary" type="submit">${restore?'Reopen as pending':'Save appointment'}</button></form>`)
+ const recalc=startPicker(b,()=>+$('#minutes').value)
+ $('#minutes').oninput=recalc
+ $('#visitForm').onsubmit=e=>{
+   e.preventDefault()
+   const f=Object.fromEntries(new FormData(e.target))
+   apply(restore?'Pending':b.status,$('#visitDate').value,+$('#startTime').value,{...f,price:+f.price,mins:+f.mins,final:!!f.final})
+ }
+}
+function addVisit(){
+ const cats=[0,1,2,3].filter(i=>options(c,i).length)
+ if(!cats.length)return toast('Enable a service under Prices first.')
+ show(`<h2>Add appointment</h2><form id="visitForm">
+ <label>Category<select id="category">${cats.map(i=>`<option value="${i}">${categories[i]}</option>`).join('')}</select></label>
+ <label>Service<select id="service"></select></label>
+ <div id="options"></div><div id="estimate"></div>
+ ${scheduleInputs(date>=state.now.today?date:state.now.today)}
+ ${contactInputs()}<label class="check"><input name="confirmed" type="checkbox">Deposit received · confirm appointment</label>
+ <p class="error"></p><button class="primary" type="submit">Add to schedule</button></form>`)
+ let f
+ const calc=()=>{
+   f={cat:+$('#category').value,service:$('#service').value,length:+($('#length')?.value||0),design:+($('#design')?.value||0),remove:!!$('#remove')?.checked}
+   const estimate=quote(c,f)
+   $('#estimate').innerHTML=summary(estimate)
+   startPicker({},()=>estimate.mins)
+ }
+ const pick=(name,key,choices)=>`<label>${name}<select id="${key}">${choices.map((x,i)=>`<option value="${i}">${esc(x.name)}</option>`).join('')}</select></label>`
+ $('#service').onchange=()=>{
+   const s=c.services.find(x=>x.id===$('#service').value)
+   $('#options').innerHTML=(useLength(s)?pick('Length','length',c.lengths):'')+(useArt(s)?pick('Nail art','design',c.designs):'')+(c.removal.active&&useRemoval(s)?'<label class="check"><input id="remove" type="checkbox">Add soak-off</label>':'')
+   calc()
+ }
+ $('#options').onchange=calc
+ $('#category').onchange=()=>{
+   $('#service').innerHTML=options(c,+$('#category').value).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join('')
+   $('#service').onchange()
+ }
+ $('#category').onchange()
+ $('#visitForm').onsubmit=async e=>{
+   e.preventDefault()
+   const btn=e.target.querySelector('[type=submit]')
+   btn.disabled=true
+   try{
+     await api({action:'manual',...f,...Object.fromEntries(new FormData(e.target)),date:$('#visitDate').value,start:+$('#startTime').value,revision:c.revision})
+     date=$('#visitDate').value;month=monthOf(date);mode='Day'
+     modal.close();await load();toast('Visit added')
+   }catch(err){$('#modal .error').textContent=err.message;btn.disabled=false}
+ }
+}
 function visit(id){
  const b=state.bookings.find(b=>b.id===id)
  show(`<div class="eyebrow">${b.status} · ${id.slice(0,8)}</div><h2>${esc(b.name)}</h2><p>${formatted(b.phone)}</p>${summary(b)}<p>${esc(b.notes)}</p><a href="${sms(b.phone,'Hi '+esc(b.name)+', it’s Aniyah from Nailed. About your '+dateLabel(b.date)+' appointment…')}" class="line-link">Text client ${icon('message-circle')}</a>
  ${b.status==='Pending'?`<button class="primary" data-status="Confirmed">Confirm ${money(b.deposit)} deposit & booking</button>`:''}
  ${b.status==='Confirmed'?'<button class="primary" data-status="Completed">Mark completed</button><button class="secondary" data-status="Pending">Return to pending</button>':''}
  ${active(b)?`<button class="secondary" id="move">Reschedule</button><div id="moving" hidden><label>New date<input type="date" id="newdate" min="${state.now.today}" max="${state.now.through}" value="${b.date}"></label><label>New start time (Eastern)<select id="newtime"></select></label><button class="primary" id="reschedule">Save new time</button></div><button class="secondary bad" data-status="Canceled">Cancel appointment</button>`:''}
- <p class="hint">Changes appear on the client’s private link. Text them directly about any change.</p><p class="error"></p>`)
- async function apply(status,newdate=b.date,start=b.start){
+ <button class="secondary" id="editVisit">Edit details</button>${!active(b)?'<button class="secondary" id="restore">Reopen appointment</button>':''}<p class="hint">Changes appear on the client’s private link. Text them directly about any change.</p><p class="error"></p>`)
+ async function apply(status,newdate=b.date,start=b.start,change){
    if(status==='Canceled'&&!confirm('Cancel this visit and release the time?'))return
    modal.querySelectorAll('button').forEach(x=>x.disabled=true)
    try{
-    await api({action:'amend',id,version:b.version,status,date:newdate,start})
+    await api({action:'amend',id,version:b.version,status,date:newdate,start,change})
     modal.close();await load();toast('Appointment updated')
    }catch(e){modal.querySelectorAll('button').forEach(x=>x.disabled=false);toast(e.message)}
  }
+ $('#editVisit').onclick=()=>editVisit(b,apply)
+ if($('#restore'))$('#restore').onclick=()=>editVisit(b,apply,true)
  modal.querySelectorAll('[data-status]').forEach(x=>x.onclick=()=>apply(x.dataset.status))
  if(active(b)){
   $('#move').onclick=()=>{$('#moving').hidden=!$('#moving').hidden;$('#newdate').onchange()}
@@ -93,22 +165,58 @@ function path(k){const p=k.split('.'),key=p.pop();return [p.reduce((o,n)=>o[n],d
 function input(label,k,type='number',attrs=''){
  const [o,key]=path(k),v=o[key]
  if(type==='checkbox')return `<label class="check"><input type="checkbox" data-key="${k}" ${v?'checked':''}>${label}</label>`
- if(type==='area')return `<label>${label}<textarea data-key="${k}" required rows="3" maxlength="450">${esc(v)}</textarea></label>`
+ if(type==='area')return `<label>${label}<textarea data-key="${k}" ${k.startsWith('announcements')?'':'required'} rows="3" maxlength="${k.startsWith('services')||k.endsWith('.message')?650:450}">${esc(v)}</textarea></label>`
  return `<label>${label}<input type="${type}" data-key="${k}" value="${esc(v)}" required ${type==='number'?'min="0" max="999"':''} ${attrs}></label>`
 }
 const enabled=(k,t='Offer to clients')=>input(t,k+'.active','checkbox')
 const pair=k=>`<div class="pair">${input('Price ($)',k+'.price')}${input('Minutes',k+'.mins')}</div>`
 const hm=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
 const mins=s=>Number(s.slice(0,2))*60+Number(s.slice(-2))
-function settings(){
- draft=structuredClone(c)
+let removed=[]
+function priceEditor(){
+ return `<div class="row"><h2>Services & prices</h2><button class="primary small" type="button" data-add-service>${icon('plus')} Add service</button></div><p class="hint">Manage your menu here. Changes apply to new requests after you save. Existing appointments keep their price and time.</p>
+ ${removed.length?'<button type="button" class="line-link" data-undo-service>Undo removal · '+esc(removed.at(-1).service.name||'New service')+'</button>':''}`+
+ draft.services.map((s,i)=>{
+  const k='services.'+i
+  s.campus??=s.group!==3;s.art=useArt(s);s.lengths=useLength(s);s.removal=useRemoval(s)
+  return `<details data-editor="${i}"><summary>${esc(s.name)||'New service'}<small>${categories[s.group]} · ${s.active?money(s.price)+' · '+duration(s.mins):'Hidden'}</small></summary>
+   ${enabled(k,'Show on client page')}${input('Service name',k+'.name','text','maxlength="65"')}
+   <label>Category<select data-key="${k}.group">${[0,1,3].map(n=>`<option value="${n}" ${s.group===n?'selected':''}>${categories[n]}</option>`).join('')}</select></label>
+   ${input('Full client description',k+'.description','area')}${pair(k)}
+   <p>Use the base price and duration for a short set when length options are enabled.</p>
+   ${input('Offer short, medium and long lengths',k+'.lengths','checkbox')}
+   ${input('Offer nail art tiers',k+'.art','checkbox')}
+   ${input('Allow soak-off add-on',k+'.removal','checkbox')}
+   ${input('Also offer on campus (except hand models)',k+'.campus','checkbox')}
+   <button class="line-link bad" type="button" data-remove-service="${i}">${icon('trash-2')} Remove service</button>
+   </details>`
+ }).join('')
+}
+function editMenu(d){
+ let target
+ if('addService' in d){
+  if(draft.services.length>=40)return toast('The menu is full. Remove a service before adding another.')
+  const s={id:crypto.randomUUID(),group:0,name:'',description:'',price:50,mins:120,active:true,lengths:true,art:true,removal:true,campus:true}
+  draft.services.push(s);target=draft.services.length-1
+ }else if('removeService' in d){
+  const i=+d.removeService
+  if(!confirm('Remove this service from the menu? Existing bookings will be kept. You can undo this before saving.'))return
+  removed.push({i,service:draft.services.splice(i,1)[0]})
+ }else{
+  const last=removed.pop()
+  draft.services.splice(last.i,0,last.service);target=last.i
+ }
+ dirty=true;settings(true)
+ if(target!==undefined){
+   const editor=$('[data-editor="'+target+'"]')
+   editor.open=true;editor.querySelector('[type=text]').focus({preventScroll:true});editor.scrollIntoView({block:'start'})
+ }
+}
+function settings(keep=false){
+ if(!keep){draft=structuredClone(c);removed=[]}
  let body=''
  if(tab===2){
-   body=`<h2>Services & prices</h2><p class="hint">Changes apply to new requests. Tap a service to edit.</p>`
-   body+=draft.services.map((s,i)=>{
-    const k='services.'+i
-    return `<details><summary>${esc(s.name)}<small>${s.active?money(s.price)+' · '+duration(s.mins):'Hidden'}</small></summary>${enabled(k)}${input('Service name',k+'.name','text','maxlength="65"')}${input('Description',k+'.description','area')}${pair(k)}</details>`
-   }).join('')
+   body=priceEditor()
    body+=`<details><summary>Length upgrades</summary><p>The extension price and time already cover short sets. Add these amounts to the base.</p>${draft.lengths.slice(1).map((l,i)=>'<h3>'+l.name+'</h3>'+pair('lengths.'+(i+1))).join('')}</details>`
    body+='<details><summary>Nail art tiers</summary>'+draft.designs.slice(1).map((d,i)=>{
     const k='designs.'+(i+1)
@@ -120,17 +228,23 @@ function settings(){
      const h=draft.hours[i]
      return `<div class="hour"><label class="check"><input type="checkbox" data-hour="${i}" ${h?'checked':''}>${name}</label>${[0,1].map(j=>`<input type="time" aria-label="${name} ${j?'closing':'opening'}" data-hour="${i}" data-index="${j}" value="${hm((h||[600,1080])[j])}" ${h?'required':'disabled'}>`).join('')}</div>`
    }).join('')}</div><div class="box"><h3>Block time off</h3><p>Add a break or a day off, then save your changes.</p><label>Date<input type="date" id="offdate" min="${state.now.today}" value="${date<state.now.today?state.now.today:date}"></label><div class="pair"><label>From<input type="time" id="offstart" value="10:00"></label><label>Until<input type="time" id="offend" value="18:00"></label></div><div class="pair"><button type="button" class="secondary small" data-block="part">Add block</button><button type="button" class="secondary small" data-block="all">Full day</button></div><div id="blocks"></div></div>`
+ }else if(tab===5){
+   body=`<h2>Pop-ups & messages</h2><div class="box"><h3>Client experience</h3><p>Keep booking policies visible even when all pop-ups are off.</p>${input('Show a welcome pop-up','announcements.enabled','checkbox')}${input('Show it once per visit','announcements.once','checkbox')}${input('Open booking and photos in a pop-up','announcements.bookingDialog','checkbox')}<button type="button" class="secondary small" data-no-pop>Turn off all pop-ups</button></div>
+   <div class="box"><h3>Welcome pop-up</h3><p>The button takes clients to your service menu.</p>${input('Heading','announcements.title','text','maxlength="65"')}${input('Message','announcements.message','area')}${input('Button text','announcements.button','text','maxlength="35"')}<button class="secondary small" type="button" data-preview>Preview pop-up</button></div>
+   <div class="box"><h3>Booking messages</h3><p>These optional notes appear alongside the deposit and address instructions.</p>${input('Before clients choose a service','announcements.bookingNote','area')}${input('After a request is submitted','announcements.afterNote','area')}</div>`
  }else{
    body=`<h2>Studio settings</h2><div class="box"><h3>Booking details</h3>${input('Contact number (10 digits)','phone','tel','pattern="[0-9]{10}"')}${input('Non-refundable deposit ($)','deposit')}</div><div class="box"><h3>Policies</h3>${['Cancellations','Late arrivals','Nail prep','Fills & guests','Campus preparation'].map((label,i)=>input(label,'policies.'+i,'area')).join('')}</div><div class="box"><h3>Home Screen & alerts</h3><p>On iPhone, open this admin page in Safari. Tap Share, Add to Home Screen, then Add. Launch Nailed from its pink N icon, sign in and turn on alerts.</p><button type="button" class="secondary" data-alerts>${icon('bell')} Booking alerts</button></div>`
  }
  panel.innerHTML='<form class="settings">'+body+'<div class="save"><p class="error"></p><button type="submit" class="primary wide">'+icon('save')+' Save changes</button></div></form>'
  if(tab===3)blocks()
  const form=$('.settings')
+ form.addEventListener('invalid',e=>{const details=e.target.closest('details');if(details)details.open=true},true)
+ for(const x of form.querySelectorAll('[data-key^="announcements."]'))x.required=false
  form.oninput=e=>{
   const t=e.target,k=t.dataset.key
   if(k){
    const [o,key]=path(k)
-   o[key]=t.type==='checkbox'?t.checked:t.type==='number'?t.valueAsNumber:t.value
+   o[key]=t.type==='checkbox'?t.checked:t.tagName==='SELECT'?+t.value:t.type==='number'?(t.value===''?'':t.valueAsNumber):t.value
    dirty=true
   }
   if('hour' in t.dataset){
@@ -193,6 +307,14 @@ document.addEventListener('click',async e=>{
  if(!el||!state)return
  const d=el.dataset
  if('alerts' in d)return alerts()
+ if('addVisit' in d)return addVisit()
+ if('dismiss' in d)return modal.close()
+ if('preview' in d)return show(announcement(draft.announcements))
+ if('noPop' in d){
+  draft.announcements.enabled=draft.announcements.bookingDialog=false
+  dirty=true;settings(true);toast('Save changes to turn off all pop-ups.');return
+ }
+ if('addService' in d||'removeService' in d||'undoService' in d)return editMenu(d)
  if('tab' in d){
    if(!canLeave())return
    dirty=false;tab=Number(d.tab);render();window.scrollTo({top:0,behavior:'instant'})

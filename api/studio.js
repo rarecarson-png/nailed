@@ -106,6 +106,7 @@ export default async function handler(req,res){
          break
        case 'save':db.config=validateConfig(f.config,db.config,db.bookings);break
        case 'amend':amend(db,f);break
+       case 'manual':book(db,f,ip,undefined,true);break
        case 'subscribe':{
          const d=f.subscription
          check(subValid(d)&&pushKeys().privateKey,'Unable to register this device.')

@@ -64,3 +64,16 @@ summary{cursor:pointer;font-weight:600}
  .subnav button{font-size:12px;padding:7px 10px}
  .box .hint{font-size:13px}
 }
+#tabs{flex-wrap:wrap}.settings summary{overflow-wrap:anywhere}
+#panel .settings .row h2{margin-bottom:0}
+.settings .row .primary{white-space:nowrap}
+.settings [data-undo-service]{margin-bottom:14px}
+.settings [data-editor]{scroll-margin-top:25px}
+#visitForm input[type=date]{min-height:46px;appearance:none}
+@media(max-width:760px){
+ #tabs button{font-size:11px;padding-inline:2px}
+ .settings .row h2{font-size:27px!important}
+ .settings .row .primary{font-size:13px;padding:0 11px;gap:6px}
+ #tabs .icon{width:19px}
+}
+@media(max-width:365px){#tabs button{font-size:10px;padding:7px 1px}}

@@ -2,14 +2,15 @@ export const zone = 'America/New_York'
 export const categories = ['Extensions','Natural nails','Campus appointments','Hand model']
 export const dayNames = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']
 export const startConfig = {
+  announcements:{enabled:false,bookingDialog:true,once:true,title:'Welcome to Nailed',message:'Please review the booking policies before reserving your appointment.',button:'View services',bookingNote:'',afterNote:''},
   revision:1, open:true, deposit:15, phone:'9082660209',
   services: [
-    {id:'acrylic',name:'Acrylic full set',group:0,active:true,price:50,mins:120,description:'Sculpted extensions with your choice of shape and color.'},
-    {id:'poly',name:'Polygel full set',group:0,active:true,price:55,mins:120,description:'Lightweight extensions with a smooth gel finish.'},
-    {id:'fill',name:'Acrylic fill-in',group:0,active:true,price:40,mins:90,description:'For my work only, 2–3 weeks after your last appointment.'},
-    {id:'gel',name:'Gel manicure',group:1,active:true,price:30,mins:60,description:'Nail shaping, cuticle care and gel polish on your natural nails.'},
-    {id:'builder',name:'Builder gel overlay',group:1,active:true,price:45,mins:90,description:'A structured layer of builder gel over your natural length.'},
-    {id:'model',name:'Freestyle model set',group:3,active:true,price:85,mins:210,description:'I choose the design and photograph your finished set. Please be comfortable being on camera.'}
+    {id:'acrylic',name:'Acrylic full set',group:0,active:true,price:50,mins:120,description:'A full set of acrylic extensions shaped to your preference, with cuticle prep and one gel color. Choose short, medium or long, then add a nail art tier for French tips, patterns or charms.'},
+    {id:'poly',name:'Polygel full set',group:0,active:true,price:55,mins:120,description:'Lightweight polygel extensions with a sculpted shape and smooth gel finish. Includes prep and a solid color. Choose your length and add a design to personalize your set.'},
+    {id:'fill',name:'Acrylic fill-in',group:0,active:true,price:40,mins:90,description:'Refresh grown-out acrylics with new product at the base, reshaping and fresh gel color. Available only on my work, 2–3 weeks after your last appointment. Choose your current length.'},
+    {id:'gel',name:'Gel manicure',group:1,active:true,price:30,mins:60,description:'Shaping, cuticle care and glossy gel polish on your natural nails. Ideal for a clean, polished look without adding length. Select a design tier for nail art.'},
+    {id:'builder',name:'Builder gel overlay',group:1,active:true,price:45,mins:90,description:'A structured builder gel overlay to support your natural nails while they grow. Includes shaping, cuticle care and gel color. This service keeps your natural length.'},
+    {id:'model',name:'Freestyle model set',group:3,active:true,price:85,mins:210,description:'Give me creative freedom to try a new design. The price includes the length and art I choose. Please allow time for photos and be comfortable with your hands being featured on my page.'}
   ],
   lengths:[{name:'Short',price:0,mins:0},{name:'Medium',price:10,mins:30},{name:'Long',price:20,mins:60}],
   designs:[{name:'Solid color',price:0,max:0,mins:0},{name:'Classy Baddie',price:10,max:15,mins:20},{name:'Pretty Luxe',price:20,max:25,mins:40},{name:'Maximalist',price:35,max:50,mins:60}],
@@ -37,20 +38,23 @@ export function clock(now=new Date()){
  return {today,minutes:Number(p.hour)*60+Number(p.minute),through:plusDay(today,90)}
 }
 export function options(c,cat){
- return c.services.filter(s=>s.active && (cat===2?c.travel.active&&s.group!==3:s.group===cat))
+ return c.services.filter(s=>s.active && (cat===2?c.travel.active&&s.group!==3&&s.campus!==false:s.group===cat))
 }
+export const useLength=s=>s.lengths??(s.group===0)
+export const useArt=s=>s.art??(s.group!==3)
+export const useRemoval=s=>s.removal??(s.id!=='fill')
 export function quote(c,f){
  const s=options(c,f.cat).find(x=>x.id===f.service)
  if(!s) return null
  const length=c.lengths[f.length], design=c.designs[f.design]
  if(!Number.isInteger(f.length)||!Number.isInteger(f.design)||!length||!design||typeof f.remove!=='boolean')return null
- if((s.group!==0&&f.length)||(s.group===3&&f.design)||(f.remove&&(!c.removal.active||s.id==='fill')))return null
+ if((!useLength(s)&&f.length)||(!useArt(s)&&f.design)||(f.remove&&(!c.removal.active||!useRemoval(s))))return null
  const add=[length,design]
  if(f.cat===2)add.push(c.travel)
  if(f.remove)add.push(c.removal)
  const price=add.reduce((n,x)=>n+x.price,s.price)
  const mins=add.reduce((n,x)=>n+x.mins,s.mins)
- return {service:s.name,detail:[s.group===0&&length.name,s.group!==3&&design.name,f.remove&&'Soak-off'].filter(Boolean).join(' · '),place:f.cat===2?'Winthrop University':'Fort Mill, SC',price,max:price+design.max-design.price,mins,deposit:c.deposit}
+ return {service:s.name,detail:[useLength(s)&&length.name,useArt(s)&&design.name,f.remove&&'Soak-off'].filter(Boolean).join(' · '),place:f.cat===2?'Winthrop University':'Fort Mill, SC',price,max:price+design.max-design.price,mins,deposit:c.deposit}
 }
 export const collides=(a,b)=>a.date===b.date&&a.start<b.start+b.mins&&b.start<a.start+a.mins
 export function slots(config,busy,date,mins,now){

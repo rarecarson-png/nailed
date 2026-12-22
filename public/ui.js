@@ -18,13 +18,18 @@ export function toast(msg){
  const el=$('#toast')
  clearTimeout(toast.t)
  el.innerText=msg
+ if(!el.showPopover){el.style.display='block';toast.t=setTimeout(()=>el.style.display='none',4200);return}
  if(!el.matches(':popover-open'))el.showPopover()
  toast.t=setTimeout(()=>el.hidePopover(),4200)
 }
 export const modal=$('#modal')
 export function show(html){
  modal.innerHTML=`<button type="button" class="round close" data-close aria-label="Close">${icon('x')}</button>${html}`
- if(!modal.open)modal.showModal()
+ if(!modal.open){
+  if(modal.classList.contains('inline-flow'))modal.show()
+  else modal.showModal()
+ }
+ if(modal.classList.contains('inline-flow'))window.scrollTo({top:0,behavior:'instant'})
  modal.scrollTop=0
  modal.querySelector('h2')?.setAttribute('tabindex','-1')
  modal.querySelector('h2')?.focus({preventScroll:true})
@@ -46,6 +51,7 @@ export function calendar(month,selected,available,now,admin=false){
  return `<div class="calendar"><div class="row"><button type="button" class="round" aria-label="Previous month" data-month="-1" ${!admin&&month<=monthOf(now.today)?'disabled':''}>${icon('chevron-left')}</button><strong>${dateLabel(month,{month:'long',year:'numeric'})}</strong><button type="button" class="round" aria-label="Next month" data-month="1" ${!admin&&end>now.through?'disabled':''}>${icon('chevron-right')}</button></div><div class="dates">${'SMTWTFS'.split('').map(d=>'<small>'+d+'</small>').join('')}${days}</div></div>`
 }
 export const summary=b=>`<section class="summary"><div class="row"><strong>${esc(b.service)}</strong><b>${money(b.price,b.max)}</b></div><div>${esc(b.detail)}</div><div>${b.place} · ${duration(b.mins)}</div>${b.date?`<strong>${dateLabel(b.date)} · ${time(b.start)} – ${time(b.start+b.mins)}</strong>`:''}</section>`
+export const announcement=a=>`<div class="eyebrow">Nailed by Niyah</div><h2>${esc(a.title)}</h2><p class="copy">${esc(a.message)}</p><button class="primary" data-dismiss>${esc(a.button)} ${icon('arrow-right')}</button>`
 export function policies(c){
  const labels=['Cancellations','Late arrivals','Nail prep','Fills & guests','Campus visits']
  const icons=['calendar-x','clock','heart','user','graduation-cap']
