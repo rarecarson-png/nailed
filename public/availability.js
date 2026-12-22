@@ -12,9 +12,10 @@ const shiftInput=(which,n,attr)=>`<input type="time" min="${which?'05:00':'04:00
 
 export function availability(panel,state,initial,callbacks){
  const saved=state.config
- let draft=structuredClone(saved),date=initial,month=monthOf(date),saving=false,review=true
+ let draft=structuredClone(saved),date=initial,month=monthOf(date),saving=false,review=false
  const previous=new Map()
  panel.innerHTML=`<form class="hours-view" novalidate>
+  <div class="edit-fields">
   <div class="row hours-title"><h2>Availability</h2><button type="button" class="line-link" data-week>Weekly hours ${icon('clock')}</button></div>
   <div id="paused"></div>
   <div class="hours-layout">
@@ -31,6 +32,7 @@ export function availability(panel,state,initial,callbacks){
    <section class="hours-editor" aria-label="Selected day"></section>
   </div>
   <details class="week-settings"><summary>Weekly hours & online booking</summary><div id="weekRows"></div></details>
+  </div>
   <div class="hours-save save">
     <div class="error" role="alert"></div>
     <div id="reviewRows"></div>
@@ -130,6 +132,7 @@ export function availability(panel,state,initial,callbacks){
  }
  function reviewChanges(){
   const list=changes(saved,draft),dirty=!!list.length
+  if(!dirty)review=false
   callbacks.changed(dirty,date)
   get('#paused').innerHTML=draft.open?'':'<p>Online bookings paused. You can turn them on under Weekly hours.</p>'
   get('[data-reset]').disabled=!dirty

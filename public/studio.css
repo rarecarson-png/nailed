@@ -44,7 +44,15 @@ summary{cursor:pointer;font-weight:600}
 .hour{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:10px;border-top:1px solid var(--border);padding:10px 0}
 .hour input[type=time]{padding:9px 6px}
 .hour label{font-size:14px;font-weight:500}
-.save{position:sticky;bottom:0;padding:12px 0 max(12px,env(safe-area-inset-bottom));background:#f7f7f5}
+/* Give save controls their own row, including the iPhone home indicator inset. */
+body:has(#panel .save){height:100vh;height:100dvh;overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr)}
+.studio:has(.save){margin-block:0;display:grid;grid-template-rows:auto minmax(0,1fr)}
+.studio:has(.save) #tabs:not(:empty){margin:0;padding-top:clamp(0px,2vh,20px)}
+#panel>form:has(.save){height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
+.edit-fields{overflow-y:auto;overscroll-behavior:contain;scroll-padding-block:12px;margin-inline:-6px;padding:clamp(12px,3vh,30px) 6px 4px}
+.save{border-top:1px solid #c3c3be;padding:10px 0 max(10px,env(safe-area-inset-bottom));background:#f7f7f5}
+.save .error{margin:0 0 8px;overflow-wrap:anywhere;max-height:16dvh;overflow:auto}
+body:has(#panel .save) #toast{inset:max(10px,env(safe-area-inset-top)) 0 auto;pointer-events:none}
 #panel .settings h2{margin:0 0 20px}
 #panel .box h3:not(:first-child),dialog h3{margin-top:20px}
 #panel p+h3{padding-top:8px}
@@ -191,8 +199,6 @@ header .brand b{font-weight:400}
 .week-settings{margin:18px 0}
 .week-settings summary{padding:16px 20px;font-weight:500}
 #weekRows{max-width:755px;padding:0 20px 10px}
-.hours-save{z-index:3;border-top:1px solid #c3c3be;margin-top:18px}
-.hours-save .error{margin:0 0 8px}
 .save-controls,.change-row{display:flex;align-items:center;gap:12px}
 .save-controls .primary{min-width:120px}
 .save-controls .secondary{border-color:#b5b5af}
@@ -236,13 +242,13 @@ header .brand b{font-weight:400}
  .calendar-key{padding:10px 9px;gap:0;justify-content:space-between;font-size:12px}
  .calendar-key span{gap:3px}.calendar-key b{font-size:16px}
  .hours-editor{padding:16px}.hours-editor h3{font-size:18px}
- .hours-save{margin-top:12px;padding-top:8px}
+ .save{padding-top:6px;padding-bottom:max(6px,env(safe-area-inset-bottom))}
  .save-controls{gap:7px}.save-controls .primary{min-width:76px}
  .save-controls .secondary{padding:0 12px}
  #reviewToggle,#reviewToggle:disabled{font-size:12px;gap:3px;line-height:1.25}
  .change-row{padding:7px 10px;font-size:12px}
  .change-row [data-jump]{display:grid;gap:2px}
- #reviewRows{margin-bottom:6px;max-height:106px}.change-row{min-height:53px}.cell-hours{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #reviewRows{margin-bottom:6px;max-height:min(18dvh,106px)}.change-row{min-height:53px}.cell-hours{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  .week-settings summary{padding:14px;font-size:14px}
  #weekRows{padding:0 10px 8px}
 }
@@ -354,6 +360,15 @@ header .brand b{font-weight:400}
 @media(max-width:365px){
  #tabs button,#tabs button:last-child:after{font-size:10px}
  .visit-controls .deposit-check,.remove-visit{font-size:12px}
+}
+@media(max-height:480px){
+ body:has(#panel .save) .head{height:48px}
+ .studio:has(.save){max-width:min(1080px,100% - env(safe-area-inset-left) - env(safe-area-inset-right) - 16px)}
+ .studio:has(.save) #tabs:not(:empty){padding-top:0}
+ .studio:has(.save) #tabs button{padding-block:8px}
+ .studio:has(.save) #tabs .icon{display:none}
+ .studio:has(.save) #tabs button:last-child:after{margin-top:0}
+ .save{padding-block:5px max(5px,env(safe-area-inset-bottom))}
 }
 .client-password{margin:18px 0 24px;padding:18px 0;border-bottom:1px solid var(--border)}
 .client-password h3{margin:0}

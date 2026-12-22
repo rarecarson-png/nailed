@@ -381,7 +381,7 @@ function settings(keep=false){
    <button type="button" class="line-link" id="resetAbout">Reset bio</button></div></div>
    <div class="box"><h3>Booking details</h3>${input('Contact number (10 digits)','phone','tel','pattern="[0-9]{10}"')}${input('Non-refundable deposit ($)','deposit')}</div><div class="box"><h3>Policies</h3>${['Cancellations','Late arrivals','Nail prep','Fills & guests','Campus preparation'].map((label,i)=>input(label,'policies.'+i,'area')).join('')}</div>`
  }
- panel.innerHTML='<form class="settings">'+body+'<div class="save"><p class="error"></p><button type="submit" class="primary wide">'+icon('save')+' Save changes</button></div></form>'
+ panel.innerHTML='<form class="settings"><div class="edit-fields">'+body+'</div><div class="save"><p class="error" role="alert"></p><button type="submit" class="primary wide">'+icon('save')+' Save changes</button></div></form>'
  const form=$('.settings')
  form.addEventListener('invalid',e=>{const details=e.target.closest('details');if(details)details.open=true},true)
  for(const x of form.querySelectorAll('[data-key^="announcements."]'))x.required=false
