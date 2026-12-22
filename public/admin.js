@@ -1,5 +1,7 @@
+import {availability} from './availability.js'
+import {rangeLabel} from './hours.js'
 import {announcement,$,api,modal,show,esc,icon,logo,toast,sms,summary,monthOf,moveMonth,calendar} from './ui.js'
-import {hoursOn,collides,categories,options,quote,useLength,useArt,useRemoval,dateLabel,dayNames,duration,formatted,money,time,slots} from './model.js'
+import {hoursOn,categories,options,quote,useLength,useArt,useRemoval,dateLabel,duration,formatted,money,time,slots} from './model.js'
 $('#logo').innerHTML=logo.replace('href="/"','href="/admin"').replace('/icon.svg','/admin-icon.svg')
 $('#alerts').innerHTML=icon('bell')+' <span class="full">Booking alerts</span>'
 $('#alerts').ariaLabel='Booking alerts'
@@ -88,10 +90,32 @@ async function load(silent=false){
  $('#logout').classList.remove('hide')
  render()
 }
+let updateCalendar,savingHours=false
 function render(){
+ updateCalendar=null
  $('#tabs').innerHTML=tabs.map((t,i)=>`<button data-tab="${i}" aria-pressed="${i===tab}">${icon(icons[i])}${t}</button>`).join('')
  if(tab===0)return schedule()
  if(tab===1)return clients()
+ if(tab===3){
+   updateCalendar=availability(panel,state,date,{
+     changed(changed,d){dirty=changed;date=d;month=monthOf(date);mode='Day'},
+     async save(config){
+       savingHours=true
+       try{
+         await api({action:'save',config})
+         dirty=false
+         state.config=c={...config,revision:config.revision+1}
+         render()
+         toast('Availability saved')
+         sync()
+       }catch(error){
+         if(error.status===401)await load()
+         else throw error
+       }finally{savingHours=false}
+     }
+   })
+   return
+ }
  settings()
 }
 const future=b=>b.date>state.now.today||b.date===state.now.today&&b.start+b.mins>state.now.minutes
@@ -223,8 +247,6 @@ function input(label,k,type='number',attrs=''){
 }
 const enabled=(k,t='Offer to clients')=>input(t,k+'.active','checkbox')
 const pair=k=>`<div class="pair">${input('Price ($)',k+'.price')}${input('Minutes',k+'.mins')}</div>`
-const hm=n=>String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')
-const mins=s=>Number(s.slice(0,2))*60+Number(s.slice(-2))
 let removed=[]
 function priceEditor(){
  return `<div class="row"><h2>Services & prices</h2><button class="primary small" type="button" data-add-service>${icon('plus')} Add service</button></div><p class="hint">Manage your menu here. Changes apply to new requests after you save. Existing appointments keep their price and time.</p>
@@ -276,17 +298,6 @@ function settings(keep=false){
     return input('Tier '+(i+1),k+'.name','text','maxlength="40"')+'<div class="rate">'+input('Min ($)',k+'.price')+input('Max ($)',k+'.max')+input('Minutes',k+'.mins')+'</div>'
    }).join('')+'</details>'
    body+='<details><summary>Campus & soak-off</summary>'+enabled('travel','Offer Winthrop visits')+pair('travel')+enabled('removal','Offer soak-offs')+pair('removal')+'</details>'
- }else if(tab===3){
-   body=`<h2>Availability</h2><div class="box single-day">
-     <h3>Change one day</h3><p>Pick a date to open a weekend or block time. All times are Eastern.</p>
-     <label>Date<input type="date" id="offdate" min="${state.now.today}" required value="${date<state.now.today?state.now.today:date}"></label>
-     <div id="hoursForDate"></div>
-   </div>
-   <div id="upcomingHours"></div>
-   <div class="box">${input('Accept online booking requests','open','checkbox')}<h3>Weekly hours</h3><p>These hours repeat every week. Changes for a specific date take priority.</p>${dayNames.map((name,i)=>{
-     const h=draft.hours[i]
-     return `<div class="hour"><label class="check"><input type="checkbox" data-hour="${i}" ${h?'checked':''}>${name}</label>${[0,1].map(j=>`<input type="time" aria-label="${name} ${j?'closing':'opening'}" data-hour="${i}" data-index="${j}" value="${hm((h||[600,1080])[j])}" ${h?'required':'disabled'}>`).join('')}</div>`
-   }).join('')}</div>`
  }else if(tab===5){
    body=`<h2>Pop-ups & messages</h2><div class="box"><h3>Client experience</h3><p>Keep booking policies visible even when all pop-ups are off.</p>${input('Show a welcome pop-up','announcements.enabled','checkbox')}${input('Show it once per visit','announcements.once','checkbox')}${input('Open booking and photos in a pop-up','announcements.bookingDialog','checkbox')}<button type="button" class="secondary small" data-no-pop>Turn off all pop-ups</button></div>
    <div class="box"><h3>Welcome pop-up</h3><p>The button takes clients to your service menu.</p>${input('Heading','announcements.title','text','maxlength="65"')}${input('Message','announcements.message','area')}${input('Button text','announcements.button','text','maxlength="35"')}<button class="secondary small" type="button" data-preview>Preview pop-up</button></div>
@@ -295,14 +306,6 @@ function settings(keep=false){
    body=`<h2>Studio settings</h2><div class="box"><h3>Booking details</h3>${input('Contact number (10 digits)','phone','tel','pattern="[0-9]{10}"')}${input('Non-refundable deposit ($)','deposit')}</div><div class="box"><h3>Policies</h3>${['Cancellations','Late arrivals','Nail prep','Fills & guests','Campus preparation'].map((label,i)=>input(label,'policies.'+i,'area')).join('')}</div><div class="box"><h3>Home Screen & alerts</h3><p>On iPhone, open this admin page in Safari. Tap Share, Add to Home Screen, then Add. Launch Nailed Admin from its pink N icon, sign in and turn on alerts.</p><button type="button" class="secondary" data-alerts>${icon('bell')} Booking alerts</button></div>`
  }
  panel.innerHTML='<form class="settings">'+body+'<div class="save"><p class="error"></p><button type="submit" class="primary wide">'+icon('save')+' Save changes</button></div></form>'
- if(tab===3){
-  $('#offdate').onchange=()=>{
-   const d=$('#offdate').value
-   if(!d||d<state.now.today){$('#offdate').value=date<state.now.today?state.now.today:date;return}
-   selectDate(d)
-  }
-  selectDate($('#offdate').value)
- }
  const form=$('.settings')
  form.addEventListener('invalid',e=>{const details=e.target.closest('details');if(details)details.open=true},true)
  for(const x of form.querySelectorAll('[data-key^="announcements."]'))x.required=false
@@ -311,20 +314,6 @@ function settings(keep=false){
   if(k){
    const [o,key]=path(k)
    o[key]=t.type==='checkbox'?t.checked:t.tagName==='SELECT'?+t.value:t.type==='number'?(t.value===''?'':t.valueAsNumber):t.value
-   if(k==='open')drawHours()
-   dirty=true
-  }
-  if('customHour' in t.dataset){
-   if(!draft.dateHours[date])return
-   draft.dateHours[date][+t.dataset.customHour]=t.value?mins(t.value):null
-   dirty=true
-   updateDayLabel()
-  }
-  if('hour' in t.dataset){
-   const row=t.closest('.hour'),on=row.querySelector('input').checked,times=[...row.querySelectorAll('[type=time]')]
-   times.forEach(x=>{x.disabled=!on;x.required=on})
-   draft.hours[t.dataset.hour]=on?times.map(x=>x.value?mins(x.value):null):null
-   drawHours()
    dirty=true
   }
  }
@@ -335,61 +324,6 @@ function settings(keep=false){
   try{await api({action:'save',config:draft});dirty=false;await load();toast('Saved to the client page')}
   catch(e){btn.disabled=false;$('.error').textContent=e.message;if(e.status===401)await load()}
  }
-}
-function rangeLabel(h){
- if(!h)return 'Closed'
- if(!h.every(Number.isInteger)||h[0]>=h[1])return 'Check times'
- return time(h[0])+' – '+time(h[1])
-}
-function dateBlocks(d){
- return draft.blocks.filter(b=>b.date===d).sort((a,b)=>a.start-b.start)
-}
-function selectDate(d){
- date=d;month=monthOf(d);mode='Day'
- $('#offdate').value=d
- drawHours()
-}
-function updateDayLabel(){
- const h=hoursOn(draft,date)
- $('#dayTitle').textContent=dateLabel(date,{weekday:'long',month:'short',day:'numeric'})+' · '+rangeLabel(h)
- const list=[...new Set([...Object.keys(draft.dateHours),...draft.blocks.map(b=>b.date)])].filter(d=>d>=state.now.today).sort()
- $('#upcomingHours').innerHTML=list.length?`<details><summary>Upcoming changes (${list.length})</summary>${list.map(d=>{
-  const n=dateBlocks(d).length
-  return `<button type="button" class="list-item" data-select-date="${d}"><span>${dateLabel(d)}<small>${rangeLabel(hoursOn(draft,d))}${n?' · '+n+' block'+(n===1?'':'s'):''}</small></span>${icon('chevron-right')}</button>`
- }).join('')}</details>`:''
-}
-function drawHours(){
- const h=hoursOn(draft,date),mode=Object.hasOwn(draft.dateHours,date)?(h?'open':'closed'):'usual'
- const list=dateBlocks(date)
- const visits=state.bookings.filter(b=>b.date===date&&active(b))
- const breaks=list.map(b=>`<div class="row blocked"><span>${time(b.start)} – ${time(b.start+b.mins)}</span><button type="button" class="line-link bad" data-unblock="${draft.blocks.indexOf(b)}">Remove ${icon('x')}</button></div>`).join('')
- $('#hoursForDate').innerHTML=`<b id="dayTitle" aria-live="polite"></b>
-  <div class="day-options">${[['usual','Usual hours'],['open','Open'],['closed','Close day']].map(([value,name])=>`<button type="button" data-date-mode="${value}" aria-pressed="${mode===value}">${name}</button>`).join('')}</div>
-  ${mode==='open'?`<div class="pair">${['Opens','Closes'].map((label,i)=>`<label>${label}<input type="time" min="04:00" required data-custom-hour="${i}" value="${Number.isInteger(h[i])?hm(h[i]):''}"></label>`).join('')}</div>`:''}
-  ${!draft.open?'<p class="bad">Online bookings are paused below.</p>':''}
-  ${date>state.now.through?'<p>Clients can see this date when it’s within 90 days.</p>':''}
-  ${visits.length?`<p>Existing visits stay booked. ${visits.map(b=>time(b.start)+' – '+time(b.start+b.mins)).join(', ')}.</p>`:''}
-  ${list.length?`<h3>Blocked time</h3>${breaks}`:''}
-  ${h?`<div class="breaks"><h3>Block time</h3>
-  <div class="pair"><label>From<input type="time" id="offstart" value="${hm(Math.max(h[0]||0,Math.min(720,(h[1]||780)-60)))}"></label><label>Until<input type="time" id="offend" value="${hm(Math.min(h[1]||780,Math.max(780,(h[0]||0)+60)))}"></label></div>
-  <button type="button" class="secondary small wide" data-block>${icon('plus')} Add block</button></div>`:'<p>Tap Open to offer appointments on this date only.</p>'}`
- updateDayLabel()
-}
-function chooseMode(mode){
- if(mode==='usual')delete draft.dateHours[date]
- else if(mode==='closed')draft.dateHours[date]=null
- else draft.dateHours[date]=[...(hoursOn(draft,date)||draft.hours[new Date(date+'T12:00Z').getUTCDay()]||[600,1080])]
- dirty=true;drawHours()
-}
-function block(){
- const from=$('#offstart').value,until=$('#offend').value
- const start=mins(from),end=mins(until)
- if(!from||!until||start>=end)return toast('Choose a start time before the end time.')
- const b={date,start,mins:end-start}
- if(state.bookings.some(x=>x.status!=='Canceled'&&collides(x,b)))return toast('A visit is already booked in this block. Move it first.')
- if(draft.blocks.some(x=>collides(x,b)))return toast('This overlaps a block. Remove the old block to change it.')
- draft.blocks.push(b)
- dirty=true;drawHours()
 }
 async function alerts(){
  await reg
@@ -415,10 +349,12 @@ async function alerts(){
   try{await api({action:'unsubscribe',endpoint:sub.endpoint});await sub.unsubscribe();sub=null;modal.close();toast('Alerts turned off')}catch(e){toast(e.message)}
  }
 }
-function canLeave(){return !dirty||confirm('Discard unsaved changes?')}
+function canLeave(){return !savingHours&&(!dirty||confirm('Discard unsaved changes?'))}
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}})
 $('#alerts').onclick=alerts
 $('#logout').onclick=async()=>{
  if(!canLeave())return
+ dirty=false
  try{await api({action:'logout',endpoint:sub?.endpoint});await sub?.unsubscribe().catch(()=>{});location.replace('/admin')}catch(e){toast(e.message)}
 }
 document.addEventListener('click',async e=>{
@@ -435,15 +371,12 @@ document.addEventListener('click',async e=>{
  }
  if('addService' in d||'removeService' in d||'undoService' in d)return editMenu(d)
  if('tab' in d){
-   if(!canLeave())return
+   if(Number(d.tab)===tab||!canLeave())return
    dirty=false;tab=Number(d.tab);render();window.scrollTo({top:0,behavior:'instant'})
+   if(tab===3)sync()
    return
  }
  if('reload' in d)return load().then(()=>toast('Up to date')).catch(e=>toast(e.message))
- if(d.selectDate){selectDate(d.selectDate);$('.single-day').scrollIntoView();return}
- if(d.dateMode)return chooseMode(d.dateMode)
- if('block'in d)return block()
- if('unblock'in d){draft.blocks.splice(+d.unblock,1);dirty=true;return drawHours()}
  if(d.month){month=moveMonth(month,+d.month);return schedule()}
  if(d.day||'today'in d){date=d.day||state.now.today;month=monthOf(date);mode='Day';schedule();if(innerWidth<761)$('.agenda').scrollIntoView();return}
  if(d.mode){mode=d.mode;return schedule()}
@@ -453,7 +386,23 @@ document.addEventListener('click',async e=>{
   show(`<div class="eyebrow">Client history</div><h2>${esc(rows.at(-1).name)}</h2><a class="line-link" href="sms:+1${d.client}">${formatted(d.client)} ${icon('message-circle')}</a><div style="margin-top:20px">${rows.map(item).join('')}</div>`)
  }
 })
-function sync(){if(!document.hidden&&state&&tab===0&&!modal.open)load(true).catch(()=>{})}
+function sync(){
+ if(document.hidden||!state||modal.open)return
+ if(tab===0)return load(true).catch(()=>{})
+ if(tab!==3||!updateCalendar)return
+ const update=updateCalendar
+ api(null,true).then(next=>{
+   if(update!==updateCalendar||savingHours||tab!==3||!state)return
+   if(!next.auth){state=null;c=null;dirty=false;return signin(next.setup)}
+   state.bookings=next.bookings.sort((a,b)=>a.date.localeCompare(b.date)||a.start-b.start)
+   state.now=next.now
+   if(next.config.revision!==c.revision&&!dirty){
+     state.config=c=next.config
+     return render()
+   }
+   update()
+ }).catch(()=>{})
+}
 navigator.serviceWorker?.addEventListener('message',()=>{if(!dirty&&!modal.open){tab=0;mode='Upcoming';sync()}})
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 document.addEventListener('visibilitychange',sync)
