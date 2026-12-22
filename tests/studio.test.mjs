@@ -154,3 +154,24 @@ test('invalid custom hours are rejected and closing a Wednesday leaves next week
  assert.deepEqual(slots(db.config,[],f.date,120,now),[])
  assert.ok(slots(db.config,[],'2026-12-30',120,now).length)
 })
+
+test('About Aniyah publishes plain text and survives older saves without a bio field',()=>{
+ const db=initial()
+ const changed=structuredClone(db.config)
+ changed.about={heading:' Meet your artist ',bio:'A little about my work.\n\nDesigns & details.',contact:'Send a photo',other:'discard'}
+ db.config=validateConfig(changed,db.config,[])
+ assert.deepEqual(publicData(db).config.about,{heading:'Meet your artist',bio:'A little about my work.\n\nDesigns & details.',contact:'Send a photo'})
+ const legacy=structuredClone(db.config)
+ delete legacy.about
+ assert.deepEqual(validateConfig(legacy,db.config,[]).about,db.config.about)
+ assert.throws(()=>validateConfig(legacy,startConfig,[]),/changed elsewhere/)
+})
+test('Empty, oversized or malformed biographies cannot replace the published section',()=>{
+ const db=initial()
+ for(const bad of [null,{heading:'  '},{bio:' '},{bio:'x'.repeat(1201)},{contact:'x'.repeat(41)},{heading:'x'.repeat(61)},{bio:{}}]){
+   const draft=structuredClone(db.config)
+   draft.about=bad===null?bad:{...draft.about,...bad}
+   assert.throws(()=>validateConfig(draft,db.config,[]),/About Aniyah/)
+   assert.deepEqual(db.config.about,startConfig.about)
+ }
+})

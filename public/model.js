@@ -4,6 +4,7 @@ export const pushTitle = 'Nailed !'
 export const categories = ['Extensions','Natural nails','Campus appointments','Hand model']
 export const dayNames = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']
 export const startConfig = {
+  about:{"heading":"Meet Aniyah","bio":"I’m a nail artist in Fort Mill, SC. I love clean shaping, crisp lines and custom sets, especially when I get to try a new design. I also bring appointments to Winthrop University dorms.\n\nHave a look in mind? Text me your inspiration so we can talk through the details and final price.","contact":"Text Aniyah"},
   announcements:{enabled:false,bookingDialog:true,once:true,title:'Welcome to Nailed',message:'Please review the booking policies before reserving your appointment.',button:'View services',bookingNote:'',afterNote:''},
   revision:1, open:true, deposit:15, phone:'9082660209',
   services: [

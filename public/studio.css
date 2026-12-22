@@ -24,6 +24,12 @@ header{padding-top:env(safe-area-inset-top)}
 .subnav button{padding:7px 13px;font-size:13px;background:var(--paper)}
 .subnav button[aria-pressed=true]{background:var(--ink);color:white}
 .settings{max-width:760px;margin:auto}
+.about-editor textarea{line-height:1.55;field-sizing:content;min-height:9em;max-height:42dvh}
+.about-editor .row{margin-top:16px;gap:12px;flex-wrap:wrap}
+.about-preview{flex-direction:column;gap:18px;text-align:center;margin:18px 0 24px}
+.about-preview img{width:132px}
+.about-preview h2{margin:0}
+.about-preview .contact{pointer-events:none}
 .alert-settings{display:flex;flex-direction:column;align-items:flex-start}
 .alert-settings .line-link{margin-top:15px}
 @media(max-width:480px){.alert-settings .primary{width:100%;padding:0 10px}}

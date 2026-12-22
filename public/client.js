@@ -2,7 +2,7 @@ import {loyaltyCard,memberInit,memberLoad,bookingMember,couponOptions,updateProm
 import {discount} from './rewards.js'
 import {blocks,visitTabs} from './appointments.js'
 import {useLength,useArt,useRemoval,categories,options,quote,slots,duration,time,dateLabel,money,formatted,plusDay,startConfig} from './model.js'
-import {announcement,$,show,modal,esc,api,icon,toast,logo,sms,policies,calendar,summary,monthOf,moveMonth,instagram} from './ui.js'
+import {aboutContent,announcement,$,show,modal,esc,api,icon,toast,logo,sms,policies,calendar,summary,monthOf,moveMonth,instagram} from './ui.js'
 $('#logo').innerHTML=logo
 $('.ig').innerHTML=instagram
 const photos=[
@@ -103,6 +103,7 @@ function home(){
  $('#cards').innerHTML=cats().map(i=>`<button class="card" data-menu="${i}">${icon('arrow-up-right')}<b>${categories[i]}</b><span>${i===0&&options(c,i).some(s=>s.id!=='fill')?'Full sets from':'From'} ${money(low(i))}${i===2?' · Winthrop':''}</span></button>`).join('')
  menu();configureDialogs()
  $('#rules').innerHTML=policies(c)
+ $('#about').innerHTML=aboutContent(c.about??startConfig.about)
  document.querySelectorAll('.contact').forEach(a=>a.href=sms(c.phone))
  $('#notice').textContent=c.open?'':'Online booking is paused. Text Aniyah to ask about an opening.'
  try{if(localStorage.getItem('nailed.latest'))$('#saved').innerHTML='<button class="line-link" data-saved>Check my last appointment '+icon('calendar-days')+'</button>'}catch{}

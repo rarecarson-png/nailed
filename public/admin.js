@@ -4,7 +4,7 @@ import {notificationsPage} from './send.js'
 import {showChangeDraft} from './change-draft.js'
 import {availability} from './availability.js'
 import {rangeLabel} from './hours.js'
-import {announcement,$,api,modal,show,esc,icon,logo,toast,sms,summary,monthOf,moveMonth,calendar} from './ui.js'
+import {aboutContent,announcement,$,api,modal,show,esc,icon,logo,toast,sms,summary,monthOf,moveMonth,calendar} from './ui.js'
 import {hoursOn,categories,options,quote,useLength,useArt,useRemoval,dateLabel,duration,formatted,money,time,slots} from './model.js'
 $('#logo').innerHTML=logo.replace('href="/"','href="/admin"').replace('/icon.svg','/admin-icon.svg')
 $('#alerts').innerHTML=icon('bell')+' <span class="full">Booking alerts</span>'
@@ -372,6 +372,13 @@ function settings(keep=false){
    body=`<h2>Studio settings</h2>
    <div class="box alert-settings"><h3>Booking notifications</h3><p>Get new booking requests and two reminders for each pending or confirmed visit. The first comes at the appointment time the day before. The second comes one hour before the visit. All times are Eastern. Client names may appear on your lock screen.</p>
    ${alerts.button()}${standalone()?'':'<button type="button" class="line-link" data-alerts>'+icon('smartphone')+' Add to Home Screen</button>'}</div>
+   <div class="box about-editor"><h3>About Aniyah</h3>
+   <p>Edit the Meet Aniyah section on your client page. Leave a blank line between paragraphs.</p>
+   ${input('Heading','about.heading','text','maxlength="60"')}
+   <label>Your bio<textarea rows="7" data-key="about.bio" maxlength="1200" required>${esc(draft.about.bio)}</textarea></label>
+   ${input('Text button label','about.contact','text','maxlength="40"')}
+   <div class="row"><button type="button" class="secondary small" id="previewAbout">Preview bio</button>
+   <button type="button" class="line-link" id="resetAbout">Reset bio</button></div></div>
    <div class="box"><h3>Booking details</h3>${input('Contact number (10 digits)','phone','tel','pattern="[0-9]{10}"')}${input('Non-refundable deposit ($)','deposit')}</div><div class="box"><h3>Policies</h3>${['Cancellations','Late arrivals','Nail prep','Fills & guests','Campus preparation'].map((label,i)=>input(label,'policies.'+i,'area')).join('')}</div>`
  }
  panel.innerHTML='<form class="settings">'+body+'<div class="save"><p class="error"></p><button type="submit" class="primary wide">'+icon('save')+' Save changes</button></div></form>'
@@ -384,6 +391,22 @@ function settings(keep=false){
    const [o,key]=path(k)
    o[key]=t.type==='checkbox'?t.checked:t.tagName==='SELECT'?+t.value:t.type==='number'?(t.value===''?'':t.valueAsNumber):t.value
    dirty=true
+  }
+ }
+ if(tab===4){
+  const fields=[...form.querySelectorAll('[data-key^="about."]')]
+  const checkAbout=()=>fields.forEach(field=>field.setCustomValidity(field.value.trim()?'':'Enter some text for this field.'))
+  for(const field of fields)field.addEventListener('input',checkAbout)
+  $('#previewAbout').onclick=()=>{
+    checkAbout()
+    if(fields.every(field=>field.reportValidity()))show(`<div class="eyebrow">Client preview</div><div class="bio about-preview">${aboutContent(draft.about,true)}</div><button class="primary" data-close>Back to editing</button>`)
+  }
+  $('#resetAbout').onclick=()=>{
+    draft.about=structuredClone(c.about)
+    for(const field of fields)field.value=draft.about[field.dataset.key.split('.')[1]]
+    checkAbout()
+    dirty=JSON.stringify(draft)!==JSON.stringify(c)
+    toast('Bio restored to the last saved version')
   }
  }
  form.onsubmit=async e=>{
