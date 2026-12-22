@@ -20,7 +20,7 @@ export function loyaltyCard(m){
 }
 const accountButtons='<div class="account-pair"><button type="button" class="small primary" data-account>Join now</button><button type="button" class="small secondary" data-account="clientLogin">Sign in</button></div>'
 const alerts=notifications({
- signedIn:()=>!!member,key:()=>vapid,memberEnabled:()=>member?.alerts,guestButtons:accountButtons,preferences:()=>member?.preferences,setPreferences:p=>{member.preferences=p},
+ signedIn:()=>!!member,key:()=>vapid,memberEnabled:()=>member?.alerts,guestButtons:accountButtons,preferences:()=>member?.preferences,setPreferences:p=>{if(member)member.preferences=p},
  changed:enabled=>{if(member)member.alerts=enabled;$('#joinCard').hidden=true}
 })
 function homeCard(){
@@ -45,7 +45,7 @@ export function promptClient(){
  if(alerts.on())return
  card.innerHTML=`<button type="button" class="round" data-hide-invite aria-label="Dismiss">${icon('x')}</button>
   <h3>${member?'Stay updated':'Join Nailed'}</h3>
-  <p>${member?'Get appointment reminders and weekly fill-in reminders.':'Earn 15% off with six stars, invite friends for 25% off, and get booking alerts.'}</p>
+  <p>${member?'Get promotions and messages from Aniyah, appointment reminders and weekly fill-in reminders.':'Earn 15% off with six stars, invite friends for 25% off, and get booking alerts.'}</p>
   ${member?'':accountButtons}
   ${standalone()?alerts.button('primary small'):'<button class="line-link" data-install>'+icon('smartphone')+' Add to Home Screen</button>'}`
  card.hidden=false

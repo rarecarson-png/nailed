@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {initial} from '../lib/storage.js'
+import {pushSummary} from '../lib/push.js'
 import {hash,amend,book,receipt} from '../lib/rules.js'
 import {publicData} from '../public/model.js'
 import {authenticate,memberFor,attachMember,rewardUpdates,stamp,profile,memberStats,logoutMember,subscribeClient,devicesFor} from '../lib/members.js'
@@ -154,4 +155,36 @@ test('existing appointments block a first-visit discount even if originally book
   attachMember(db,b,{member:true},session)
   assert.equal(b.price,50)
  }
+})
+
+test('The combined client Allow action saves both preferences with registration and includes the client in the promotion audience',()=>{
+ const db=initial(),m=account(),sub={endpoint:'subscriber'}
+ db.members=[m]
+ assert.equal(profile(db,m,session).member.preferences.offers,false)
+ assert.equal(pushSummary(db).offers,0)
+ const saved=subscribeClient(db,m,session,sub,true)
+ assert.deepEqual(saved,{offers:true,weekly:true})
+ const after=profile(db,m,session).member
+ assert.equal(after.alerts,true)
+ assert.deepEqual(after.preferences,saved)
+ assert.equal(pushSummary(db).offers,1)
+ assert.equal(pushSummary(db).weekly,1)
+ assert.equal(pushSummary(db).subscribers,1)
+ subscribeClient(db,m,session,sub,true)
+ assert.equal(m.devices.length,1)
+ logoutMember(m,session)
+ assert.equal(pushSummary(db).offers,0)
+})
+
+test('Background reads and older registration requests leave prior preferences alone',()=>{
+ const db=initial(),m=account(),sub={endpoint:'subscriber'}
+ db.members=[m]
+ subscribeClient(db,m,session,sub)
+ assert.equal(profile(db,m,session).member.preferences.offers,false)
+ m.preferences={weekly:false,offers:false}
+ subscribeClient(db,m,session,sub,'true')
+ assert.deepEqual(profile(db,m,session).member.preferences,{offers:false,weekly:false})
+ assert.equal(pushSummary(db).offers,0)
+ assert.equal(pushSummary(db).weekly,0)
+ assert.deepEqual(subscribeClient(db,m,session,sub,true),{offers:true,weekly:true})
 })

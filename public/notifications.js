@@ -9,22 +9,23 @@ const permission=()=>window.Notification?.permission
 const reg='serviceWorker'in navigator?navigator.serviceWorker.register('/sw.js').then(()=>navigator.serviceWorker.ready).catch(()=>null):Promise.resolve(null)
 window.addEventListener('beforeinstallprompt',event=>event.preventDefault())
 
+const allowLabel=admin=>admin?'Allow notifications':'Allow notifications for promotions and updates'
 function steps(admin){
  const name=admin?'Nailed Admin':'Nailed'
  const first=android?'Open the browser menu and choose <b>Add to Home screen</b>.':'In Safari, tap '+icon('share')+' <b>Share</b>, then <b>Add to Home Screen</b>.'
  return `<ol class="phone-steps">
   <li>${icon('square-plus')}<span>${first} ${android?'':'If you see <b>Open as Web App</b>, turn it on.'} Tap <b>Add</b>.</span></li>
   <li><img src="/${admin?'admin-':''}icon-180.png" alt=""><span>Open <b>${name}</b> from your Home Screen and sign in.</span></li>
-  <li>${icon('bell')}<span>${admin?'Go to <b>Settings</b>. ':'On the home page, '}${admin?'Tap':'tap'} <b>Allow notifications</b>, then choose <b>Allow</b> when asked.</span></li>
+  <li>${icon('bell')}<span>${admin?'Go to <b>Settings</b>. ':'On the home page, '}${admin?'Tap':'tap'} <b>${allowLabel(admin)}</b>, then choose <b>Allow</b> when asked.</span></li>
  </ol>`
 }
 
 export function notifications({admin=false,signedIn,key,memberEnabled,preferences,setPreferences,changed,guestButtons=''}){
  const name=admin?'Nailed Admin':'Nailed'
- const description=admin?'Get an alert when a client requests an appointment.':'Get appointment reminders and weekly fill-in reminders.'
+ const description=admin?'Get an alert when a client requests an appointment.':'Get promotions and messages from Aniyah, appointment reminders and weekly fill-in reminders.'
  let subscription,busy=false
  const on=()=>!!subscription&&permission()==='granted'&&(admin||!!memberEnabled())
- const label=()=>on()?'Manage notifications':'Allow notifications'
+ const label=()=>!on()?allowLabel(admin):admin?'Manage notifications':'Manage notifications · Promotions '+(preferences()?.offers?'on':'off')
  function refresh(){
   for(const el of document.querySelectorAll('[data-notify] span'))el.textContent=label()
  }
@@ -48,18 +49,18 @@ export function notifications({admin=false,signedIn,key,memberEnabled,preference
     content+=`<p class="summary">Notifications are blocked. ${apple?'Open <b>Settings → Notifications → '+name+'</b> and turn on <b>Allow Notifications</b>.':'Allow notifications for this site in your browser settings.'} Then return here to finish setup.</p>
     <button type="button" class="primary" data-recheck>Check again</button>`
   }else if(!account){
-    content+=`<p>Sign in or join to get appointment reminders and weekly fill-in reminders.</p>${guestButtons}`
+    content+=`<p>Sign in or join for promotions, messages from Aniyah and appointment reminders.</p>${guestButtons}`
   }else if(on()){
     if(admin)content+=`<p>Booking alerts are on for this device.</p><button type="button" class="primary" data-push>${icon('bell')} Send test notification</button>`
     else{
      const prefs=preferences()||{}
-     content+=`<p>We’ll remind you the day before confirmed appointments. Choose any other notifications you’d like.</p>
+     content+=`<p>You’ll get a reminder the day before each confirmed appointment. You can change your other alerts here.</p>
       <form id="alertPreferences"><label class="check"><input type="checkbox" name="weekly" ${prefs.weekly===false?'':'checked'}> Weekly fill-in reminders</label>
       <label class="check"><input type="checkbox" name="offers" ${prefs.offers?'checked':''}> Promotions and messages from Aniyah</label>
       <button class="primary" type="submit">Save preferences</button></form>`
     }
   }else{
-    content+=`<p>${description} ${permission()==='granted'?'':'Choose <b>Allow</b> when prompted.'}</p><button type="button" class="primary" data-push>${icon('bell')} Allow notifications</button>`
+    content+=`<p>${description} ${permission()==='granted'?'':'Choose <b>Allow</b> when prompted.'}</p><button type="button" class="primary" data-push>${icon('bell')} ${allowLabel(admin)}</button>`
   }
   if(!needsHome()&&account&&subscription&&(admin||memberEnabled()))content+='<button type="button" class="secondary" data-no-push>Turn off on this device</button>'
   show(`<div id="pushSetup"><div class="eyebrow">${name}${guide?(android?' on Android':' on iPhone'):''}</div><h2>${guide?'Add to Home Screen':'Notifications'}</h2>
@@ -74,6 +75,7 @@ export function notifications({admin=false,signedIn,key,memberEnabled,preference
     try{
       const prefs=await api({action:'alertPreferences',weekly:form.elements.weekly.checked,offers:form.elements.offers.checked})
       setPreferences(prefs)
+      refresh()
       if(form.isConnected)modal.close()
       toast('Notification preferences saved')
     }catch(err){form.querySelector('button').disabled=false;panel.querySelector('.error').textContent=err.message}
@@ -106,7 +108,9 @@ export function notifications({admin=false,signedIn,key,memberEnabled,preference
     if(enable){
       const raw=key().replace(/-/g,'+').replace(/_/g,'/')
       sub??=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(raw),c=>c.charCodeAt(0))})
-      await api({action:admin?'subscribe':'clientSubscribe',subscription:sub.toJSON()})
+      const result=await api(admin?{action:'subscribe',subscription:sub.toJSON()}:
+       {action:'clientSubscribe',subscription:sub.toJSON(),allowAll:true})
+      if(!admin)setPreferences(result.preferences)
       subscription=sub
       changed?.(true)
       if(admin)await api({action:'test',endpoint:sub.endpoint})
@@ -116,8 +120,13 @@ export function notifications({admin=false,signedIn,key,memberEnabled,preference
       subscription=null
       await sub?.unsubscribe()
     }
-    if(visible()&&(setup||!admin&&enable&&(!modal.open||modal.contains(el))))open()
-    if(!enable||admin)toast(enable?'Test notification sent':'Notifications off on this device')
+    if(visible()&&setup){
+      if(!admin&&enable)modal.close()
+      else open()
+    }
+    if(!enable)toast('Notifications off on this device')
+    else if(admin)toast('Test notification sent')
+    else toast(preferences()?.offers?'Promotions and updates are on':'Notifications are on')
   }catch(err){
     if(visible()&&setup)setup.querySelector('.error').textContent=err.message
     else toast(err.message)

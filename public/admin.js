@@ -347,7 +347,7 @@ function settings(keep=false){
    <div class="box"><h3>Booking messages</h3><p>These optional notes appear alongside the deposit and address instructions.</p>${input('Before clients choose a service','announcements.bookingNote','area')}${input('After a request is submitted','announcements.afterNote','area')}</div>`
  }else{
    body=`<h2>Studio settings</h2>
-   <div class="box alert-settings"><h3>Booking notifications</h3><p>Get an alert for each new appointment request. Client names and phone numbers stay off the lock screen.</p>
+   <div class="box alert-settings"><h3>Booking notifications</h3><p>New booking alerts include the client’s name, service, date and time. Names may appear on your lock screen.</p>
    ${alerts.button()}${standalone()?'':'<button type="button" class="line-link" data-alerts>'+icon('smartphone')+' Add to Home Screen</button>'}</div>
    <div class="box"><h3>Booking details</h3>${input('Contact number (10 digits)','phone','tel','pattern="[0-9]{10}"')}${input('Non-refundable deposit ($)','deposit')}</div><div class="box"><h3>Policies</h3>${['Cancellations','Late arrivals','Nail prep','Fills & guests','Campus preparation'].map((label,i)=>input(label,'policies.'+i,'area')).join('')}</div>`
  }

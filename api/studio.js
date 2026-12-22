@@ -49,17 +49,17 @@ export default async function handler(req,res){
    }
    if(['clientLogout','clientSubscribe','clientUnsubscribe'].includes(f.action)){
      const subscribe=f.action==='clientSubscribe'
-     await update(db=>{
+     const saved=await update(db=>{
        const m=requireMember(db,client)
        if(f.action==='clientLogout')return logoutMember(m,client)
        if(!subscribe){m.devices=m.devices.filter(x=>x.key!==hash(client));return}
        check(subValid(f.subscription),'Unable to register this device.')
        const {endpoint,keys:{p256dh,auth}}=f.subscription
        check(!db.devices.some(x=>x.endpoint===endpoint),'Use the client site for these notifications.')
-       subscribeClient(db,m,client,{endpoint,keys:{p256dh,auth}})
+       return subscribeClient(db,m,client,{endpoint,keys:{p256dh,auth}},f.allowAll)
      })
      if(f.action==='clientLogout')res.setHeader('Set-Cookie',cookie('nailed_client','',0))
-     return send({ok:true})
+     return send({ok:true,preferences:saved})
    }
    if(f.action==='login'||f.action==='verify'){
      const first=f.action==='login'
