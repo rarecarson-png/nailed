@@ -1,5 +1,6 @@
 import {notifications,standalone} from './notifications.js'
-import {stars,filled} from './rewards.js'
+import {clients,contact,notes,listItem} from './clients.js'
+import {notificationsPage} from './send.js'
 import {availability} from './availability.js'
 import {rangeLabel} from './hours.js'
 import {announcement,$,api,modal,show,esc,icon,logo,toast,sms,summary,monthOf,moveMonth,calendar} from './ui.js'
@@ -8,7 +9,7 @@ $('#logo').innerHTML=logo.replace('href="/"','href="/admin"').replace('/icon.svg
 $('#alerts').innerHTML=icon('bell')+' <span class="full">Booking alerts</span>'
 $('#alerts').ariaLabel='Booking alerts'
 $('#logout').innerHTML=icon('log-out')
-const tabs=['Schedule','Clients','Prices','Hours','Settings','Pop-ups'],icons=['calendar-days','users','gem','clock','settings','message-circle']
+const tabs=['Schedule','Clients','Prices','Hours','Settings','Pop-ups','Notifications'],icons=['calendar-days','users','gem','clock','settings','message-circle','bell']
 const panel=$('#panel')
 let state,c,tab=0,date,month,mode='Upcoming',draft,dirty=false
 const alerts=notifications({admin:true,signedIn:()=>!!state,key:()=>state?.vapid})
@@ -105,7 +106,8 @@ function render(){
  updateCalendar=null
  $('#tabs').innerHTML=tabs.map((t,i)=>`<button data-tab="${i}" aria-pressed="${i===tab}">${icon(icons[i])}${t}</button>`).join('')
  if(tab===0)return schedule()
- if(tab===1)return clients()
+ if(tab===1)return clients(panel,state,false,load)
+ if(tab===6)return notificationsPage(panel,state,load)
  if(tab===3){
    updateCalendar=availability(panel,state,date,{
      changed(changed,d){dirty=changed;date=d;month=monthOf(date);mode='Day'},
@@ -130,53 +132,28 @@ function render(){
 }
 const future=b=>b.date>state.now.today||b.date===state.now.today&&b.start+b.mins>state.now.minutes
 const active=b=>b.status==='Confirmed'||b.status==='Pending'
-const item=b=>`<button class="list-item" data-visit="${b.id}"><span><b>${esc(b.name)}</b><small>${dateLabel(b.date,{month:'short',day:'numeric'})} · ${time(b.start)} – ${time(b.start+b.mins)}</small><small>${esc(b.service)} · ${b.place}</small></span><span class="status ${b.status}">${b.status}</span>${icon('chevron-right')}</button>`
 function schedule(){
- const all=state.bookings,up=all.filter(x=>active(x)&&future(x)),pending=all.filter(x=>x.status==='Pending')
+ const all=state.bookings.filter(b=>!b.archived),up=all.filter(x=>active(x)&&future(x)),pending=all.filter(x=>x.status==='Pending')
  const lists={Upcoming:up,Day:all.filter(x=>x.date===date),Pending:pending,All:all}
  const entries=lists[mode]
  panel.innerHTML=`<div class="row"><h2>Your schedule</h2><button class="primary small" data-add-visit>${icon("plus")} Add visit</button></div><div class="schedule"><div><div class="box">${calendar(month,date,d=>all.some(b=>b.date===d&&active(b)),state.now,true)}<p>Dots mark booked days. All times are Eastern.</p><button class="secondary wide small" data-today>Today</button></div><div class="box"><h3>${c.open?'Bookings open':'Bookings paused'}</h3><p>${pending.length} awaiting deposit · ${up.length} upcoming</p><button class="line-link" data-tab="3">Manage availability ${icon('arrow-right')}</button><button class="line-link stamp-link" data-go-clients>Client stars ${icon('arrow-right')}</button></div></div><div class="box agenda"><div class="row"><strong>${mode==='Day'?dateLabel(date):mode+' appointments'}</strong><button class="line-link" data-reload>Refresh</button></div><div class="subnav">${Object.keys(lists).map(m=>`<button data-mode="${m}" aria-pressed="${m===mode}">${m}${m==='Pending'?' ('+pending.length+')':''}</button>`).join('')}</div>${mode==='Day'?`<div class="day-summary row"><span>${rangeLabel(hoursOn(c,date))}</span>${date>=state.now.today?'<button class="line-link" data-tab="3">Edit hours</button>':''}</div>`:''}${entries.map(agendaItem).join('')||'<p class="hint">No appointments here yet.</p>'}${mode==='Day'?c.blocks.filter(b=>b.date===date).map(b=>`<p class="hint">Blocked · ${time(b.start)} – ${time(b.start+b.mins)}</p>`).join(''):''}</div></div>`
  panel.insertAdjacentHTML('beforeend','<section id="loyalty"></section>')
- clients(true)
-}
-function roster(){
- const people=new Map()
- for(const b of state.bookings){
-   if(!people.has(b.phone))people.set(b.phone,{phone:b.phone,visits:[]})
-   const person=people.get(b.phone)
-   person.name=b.name
-   person.visits.push(b)
- }
- for(const m of state.members||[]){
-   if(!people.has(m.phone))people.set(m.phone,{phone:m.phone,visits:[]})
-   Object.assign(people.get(m.phone),{member:m,name:m.name})
- }
- return [...people.values()].sort((a,b)=>a.name.localeCompare(b.name))
-}
-let searchText=''
-function clients(home=false){
- const people=roster()
- if(!home)panel.innerHTML=`<div class="row"><h2>Your clients</h2><button class="secondary small" data-reload>Refresh</button></div><div id="loyalty"></div>`
- $('#loyalty').innerHTML=`<div class="box people"><div class="row"><h3>All clients (${people.length})</h3><small>${people.filter(x=>x.member).length} members</small></div>
- <p>Add a star after a visit. Six stars unlock 15% off and start a new card. Guests can join with the same number to use their rewards.</p>
- <input id="search" type="search" aria-label="Find a client" placeholder="Search by name or mobile number" value="${esc(searchText)}"><div id="contacts"></div></div>`
- $('#search').oninput=()=>{
-  searchText=$('#search').value
-  const query=searchText.toLowerCase().trim()
-  $('#contacts').innerHTML=people.filter(x=>x.phone.includes(query)||x.name.toLowerCase().includes(query)||formatted(x.phone).includes(query)).map(({phone,name,visits,member})=>{
-    const count=state.cards?.[phone]||0
-    return `<div class="person"><button class="person-name" data-client="${phone}"><b>${esc(name)} ${icon('chevron-right')}</b>
-     <small>${formatted(phone)} · ${member?'Member':'Guest'} · ${visits.length} visit${visits.length===1?'':'s'}</small>${member?`<small>${member.referrals} referral${member.referrals===1?'':'s'} · ${member.coupons.length} coupon${member.coupons.length===1?'':'s'}</small>`:''}</button>
-     <div class="give-star"><span>${stars(count)} <small>${filled(count)}/6</small></span>
-     <button class="round" data-stamp="${phone}" data-delta="-1" aria-label="Undo star for ${esc(name)}" ${count?'':'disabled'}>${icon('minus')}</button>
-     <button class="primary small" data-stamp="${phone}" data-delta="1" aria-label="Add star for ${esc(name)}">${icon('plus')} Star</button></div></div>`
-  }).join('')||'<p>No clients found.</p>'
- }
- $('#search').oninput()
+ clients(panel,state,true,load)
 }
 const received=b=>b.depositReceived??['Confirmed','Completed'].includes(b.status)
 function agendaItem(b){
- return `<div class="with-deposit">${item(b)}${active(b)?`<label class="check deposit-check"><input type="checkbox" data-paid="${b.id}" ${received(b)?'checked':''}>${money(b.deposit)} deposit received</label>`:`<small>Deposit ${received(b)?'received':'unpaid'}</small>`}</div>`
+ return `<div class="with-deposit">${listItem(b)}<div class="visit-info">${contact(b.phone,b)}${notes(b)}
+ <div class="visit-controls">${active(b)?`<label class="check deposit-check"><input type="checkbox" data-paid="${b.id}" ${received(b)?'checked':''}>${money(b.deposit)} deposit received</label>`:`<small>Deposit ${received(b)?'received':'unpaid'}</small>`}
+ <button type="button" class="remove-visit" data-archive="${b.id}" aria-label="Remove ${esc(b.name)}’s appointment from schedule">${icon('trash-2')} Remove</button></div></div></div>`
+}
+function archive(id){
+ const b=state.bookings.find(b=>b.id===id)
+ if(!b)return
+ const action=b.archived?'Return this record to the schedule? The appointment status will stay the same.':
+  'Remove '+b.name+'’s visit on '+dateLabel(b.date)+' at '+time(b.start)+'? '+(active(b)?'This cancels the appointment and frees the time. Contact the client directly. ':'')+'The record stays in Clients.'
+ if(!confirm(action))return
+ if(modal.open)modal.close()
+ return changeClient({action:'archiveVisit',id,version:b.version,archived:!b.archived},b.archived?'Record restored':'Removed from schedule')
 }
 let changingClient=false
 async function changeClient(payload,msg){
@@ -197,7 +174,7 @@ panel.addEventListener('change',e=>{
  changeClient({action:'amend',id:b.id,version:b.version,date:b.date,start:b.start,status:checked?'Confirmed':'Pending'},checked?'Deposit recorded · Booking confirmed':'Deposit unchecked · Booking pending')
 })
 function contactInputs(b={}){
- return `<label>Client name<input name="name" required minlength="2" maxlength="70" value="${esc(b.name)}"></label><label>Mobile number<input name="phone" required type="tel" maxlength="20" value="${esc(b.phone)}"></label><label>Notes<textarea name="notes" maxlength="500" rows="2">${esc(b.notes)}</textarea></label>`
+ return `<label>Client name<input name="name" required minlength="2" maxlength="70" value="${esc(b.name)}"></label><label>Mobile number<input name="phone" required type="tel" maxlength="20" value="${esc(b.phone)}" ${b.memberId?'readonly aria-label="Account mobile number"':''}></label><label>Notes<textarea name="notes" maxlength="500" rows="2">${esc(b.notes)}</textarea></label>`
 }
 function startPicker(b,minutes){
  const select=$('#startTime')
@@ -268,11 +245,19 @@ function addVisit(){
 }
 function visit(id){
  const b=state.bookings.find(b=>b.id===id)
- show(`<div class="eyebrow">${b.status} · ${id.slice(0,8)}</div><h2>${esc(b.name)}</h2><p>${formatted(b.phone)}</p>${summary(b)}<p>${esc(b.notes)}</p><a href="${sms(b.phone,'Hi '+esc(b.name)+', it’s Aniyah from Nailed. About your '+dateLabel(b.date)+' appointment…')}" class="line-link">Text client ${icon('message-circle')}</a>
+ const match=active(b)&&!b.memberId&&state.members?.find(m=>m.phone===b.phone)
+ show(`<div class="eyebrow">${b.status} · ${id.slice(0,8)}</div><h2>${esc(b.name)}</h2>${contact(b.phone,b)}${summary(b)}${notes(b)}
+ ${b.archived?`<button class="secondary" data-archive="${b.id}">Return record to schedule</button>`:`
  ${b.status==='Pending'?`<button class="primary" data-status="Confirmed">Confirm ${money(b.deposit)} deposit & booking</button>`:''}
  ${b.status==='Confirmed'?'<button class="primary" data-status="Completed">Mark completed</button><button class="secondary" data-status="Pending">Return to pending</button>':''}
  ${active(b)?`<button class="secondary" id="move">Reschedule</button><div id="moving" hidden><label>New date<input type="date" id="newdate" min="${state.now.today}" max="${state.now.through}" value="${b.date}"></label><label>New start time (Eastern)<select id="newtime"></select></label><button class="primary" id="reschedule">Save new time</button></div><button class="secondary bad" data-status="Canceled">Cancel appointment</button>`:''}
- <button class="secondary" id="editVisit">Edit details</button>${!active(b)?'<button class="secondary" id="restore">Reopen appointment</button>':''}<p class="hint">Changes appear on the client’s private link. Text them directly about any change.</p><p class="error"></p>`)
+ <button class="secondary" id="editVisit">Edit details</button>${match?`<button id="linkVisit" class="secondary">Link to ${esc(match.name)}’s account</button>`:''}${!active(b)?'<button class="secondary" id="restore">Reopen appointment</button>':''}<p class="hint">Changes appear on the client’s private link. Text them directly about any change.</p><p class="error"></p>`}`)
+ if(b.archived)return
+ if(match)$('#linkVisit').onclick=()=>{
+   if(!confirm('Share this appointment with '+match.name+' at '+match.phone+'? Check that this is the right client. They will see the visit in My Nailed and can receive reminders.'))return
+   modal.close()
+   changeClient({action:'linkVisit',id,version:b.version,phone:b.phone,code:match.code},'Appointment linked')
+ }
  async function apply(status,newdate=b.date,start=b.start,change){
    if(status==='Canceled'&&!confirm('Cancel this visit and release the time?'))return
    modal.querySelectorAll('button').forEach(x=>x.disabled=true)
@@ -425,11 +410,7 @@ document.addEventListener('click',async e=>{
    if(delta<0&&count%6===0&&!confirm('Undo the sixth star and remove its unused coupon?'))return
    return changeClient({action:'stamp',phone:d.stamp,count,delta},delta<0?'Star removed':(count+1)%6===0?'15% unlocked · New card started':'Star added')
  }
- if(d.client){
-  const person=roster().find(x=>x.phone===d.client)
-  const rows=person.visits
-  show(`<div class="eyebrow">Client history</div><h2>${esc(person.name)}</h2><a class="line-link" href="sms:+1${d.client}">${formatted(d.client)} ${icon('message-circle')}</a><div style="margin-top:20px">${person.member?'<p>Referral code · '+person.member.code+'</p>':''}${rows.map(item).join('')||'<p>No appointments yet.</p>'}</div>`)
- }
+ if(d.archive)return archive(d.archive)
 })
 function sync(){
  if(document.hidden||!state||modal.open)return

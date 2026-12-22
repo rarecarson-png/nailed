@@ -19,9 +19,9 @@ function steps(admin){
  </ol>`
 }
 
-export function notifications({admin=false,signedIn,key,memberEnabled,changed,guestButtons=''}){
+export function notifications({admin=false,signedIn,key,memberEnabled,preferences,setPreferences,changed,guestButtons=''}){
  const name=admin?'Nailed Admin':'Nailed'
- const description=admin?'Get an alert when a client requests an appointment.':'Get appointment updates and hear when you earn a coupon.'
+ const description=admin?'Get an alert when a client requests an appointment.':'Get appointment reminders and weekly fill-in reminders.'
  let subscription,busy=false
  const on=()=>!!subscription&&permission()==='granted'&&(admin||!!memberEnabled())
  const label=()=>on()?'Manage notifications':'Allow notifications'
@@ -48,9 +48,16 @@ export function notifications({admin=false,signedIn,key,memberEnabled,changed,gu
     content+=`<p class="summary">Notifications are blocked. ${apple?'Open <b>Settings → Notifications → '+name+'</b> and turn on <b>Allow Notifications</b>.':'Allow notifications for this site in your browser settings.'} Then return here to finish setup.</p>
     <button type="button" class="primary" data-recheck>Check again</button>`
   }else if(!account){
-    content+=`<p>Sign in or join to get appointment updates and coupon alerts on this device.</p>${guestButtons}`
+    content+=`<p>Sign in or join to get appointment reminders and weekly fill-in reminders.</p>${guestButtons}`
   }else if(on()){
-    content+=`<p>Notifications are on for this device.</p><button type="button" class="primary" data-push>${icon('bell')} Send test notification</button>`
+    if(admin)content+=`<p>Booking alerts are on for this device.</p><button type="button" class="primary" data-push>${icon('bell')} Send test notification</button>`
+    else{
+     const prefs=preferences()||{}
+     content+=`<p>We’ll remind you the day before confirmed appointments. Choose any other notifications you’d like.</p>
+      <form id="alertPreferences"><label class="check"><input type="checkbox" name="weekly" ${prefs.weekly===false?'':'checked'}> Weekly fill-in reminders</label>
+      <label class="check"><input type="checkbox" name="offers" ${prefs.offers?'checked':''}> Promotions and messages from Aniyah</label>
+      <button class="primary" type="submit">Save preferences</button></form>`
+    }
   }else{
     content+=`<p>${description} ${permission()==='granted'?'':'Choose <b>Allow</b> when prompted.'}</p><button type="button" class="primary" data-push>${icon('bell')} Allow notifications</button>`
   }
@@ -60,6 +67,17 @@ export function notifications({admin=false,signedIn,key,memberEnabled,changed,gu
    ${!admin&&account?'<button class="line-link push-back" data-account>My Nailed</button>':''}</div>`)
   const panel=modal.querySelector('#pushSetup')
   for(const el of panel.querySelectorAll('[data-push],[data-no-push]'))el.onclick=()=>update(el,!el.hasAttribute('data-no-push'))
+  const form=panel.querySelector('#alertPreferences')
+  if(form)form.onsubmit=async e=>{
+    e.preventDefault()
+    form.querySelector('button').disabled=true
+    try{
+      const prefs=await api({action:'alertPreferences',weekly:form.elements.weekly.checked,offers:form.elements.offers.checked})
+      setPreferences(prefs)
+      if(form.isConnected)modal.close()
+      toast('Notification preferences saved')
+    }catch(err){form.querySelector('button').disabled=false;panel.querySelector('.error').textContent=err.message}
+  }
   const retry=panel.querySelector('[data-recheck]')
   if(retry)retry.onclick=()=>{if(permission()==='denied')panel.querySelector('.error').textContent='Notifications are still blocked on this device.';else open()}
  }
@@ -88,19 +106,18 @@ export function notifications({admin=false,signedIn,key,memberEnabled,changed,gu
     if(enable){
       const raw=key().replace(/-/g,'+').replace(/_/g,'/')
       sub??=await registration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(raw),c=>c.charCodeAt(0))})
-      const r=await api({action:admin?'subscribe':'clientSubscribe',subscription:sub.toJSON()})
+      await api({action:admin?'subscribe':'clientSubscribe',subscription:sub.toJSON()})
       subscription=sub
       changed?.(true)
       if(admin)await api({action:'test',endpoint:sub.endpoint})
-      else if(!r.delivered)throw Error('Your test notification couldn’t be sent. Please try again.')
     }else{
       await api(admin?{action:'unsubscribe',endpoint:(sub||subscription)?.endpoint}:{action:'clientUnsubscribe'})
       changed?.(false)
       subscription=null
       await sub?.unsubscribe()
     }
-    if(setup&&visible())open()
-    toast(enable?'Test notification sent':'Notifications off on this device')
+    if(visible()&&(setup||!admin&&enable&&(!modal.open||modal.contains(el))))open()
+    if(!enable||admin)toast(enable?'Test notification sent':'Notifications off on this device')
   }catch(err){
     if(visible()&&setup)setup.querySelector('.error').textContent=err.message
     else toast(err.message)

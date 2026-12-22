@@ -1,10 +1,9 @@
-import {stamp,authenticate,memberFor,memberLifetime,requireMember,profile,memberStats,attachMember,rewardUpdates,subscribeClient,logoutMember} from '../lib/members.js'
+import {stamp,preferences,authenticate,memberFor,memberLifetime,requireMember,profile,rosterMember,linkVisit,provisionClient,revokeInvitation,attachMember,rewardUpdates,subscribeClient,logoutMember} from '../lib/members.js'
 import {read,update} from '../lib/storage.js'
-import {check,hash,book,amend,receipt,validateConfig} from '../lib/rules.js'
+import {check,hash,book,amend,archiveVisit,scheduleClient,receipt,validateConfig} from '../lib/rules.js'
 import {publicData,dateLabel,time} from '../public/model.js'
 import {beginLogin,completeLogin,isAdmin,lifetime,challengeLifetime} from '../lib/auth.js'
-import webpush from 'web-push'
-const pushKeys=()=>JSON.parse(process.env.NAILED_VAPID||'{}')
+import {notify,pushKeys,pushSummary,reserveCampaign,deliver} from '../lib/push.js'
 function requireAdmin(db,s){check(isAdmin(db,s),'Please sign in to the studio.',401)}
 function cookie(name,value,seconds){
  return name+'='+value+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+(value?seconds:0)+(process.env.VERCEL?'; Secure':'')
@@ -16,23 +15,6 @@ function subValid(d){
     /^(?:[a-z0-9-]+\.)*push\.apple\.com$|^fcm\.googleapis\.com$|^(?:[a-z0-9-]+\.)*push\.services\.mozilla\.com$|^(?:[a-z0-9-]+\.)*notify\.windows\.com$/.test(url.hostname)&&
     Buffer.from(d.keys.p256dh,'base64url').length===65&&Buffer.from(d.keys.auth,'base64url').length===16
  }catch{return false}
-}
-async function pushUpdates(notices){
- if(notices?.length)await Promise.all(notices.filter(n=>n.devices.length).map(n=>notify(n.devices,{title:'Nailed',body:n.message,client:true,tag:'client-update'}).catch(()=>0)))
-}
-async function notify(devices,body){
- const keys=pushKeys()
- if(!keys.privateKey)return 0
- const expired=[]
- const results=await Promise.allSettled(devices.map(async d=>{
-   try{await webpush.sendNotification(d,JSON.stringify(body),{timeout:5000,TTL:3600,vapidDetails:{subject:'https://nailedbyniyahh.vercel.app',...keys}})}
-   catch(e){if([404,410].includes(e.statusCode))expired.push(d.endpoint);throw e}
- }))
- if(expired.length)await update(db=>{
-    db.devices=db.devices.filter(d=>!expired.includes(d.endpoint))
-    for(const m of db.members||[])m.devices=m.devices.filter(d=>!expired.includes(d.subscription.endpoint))
-   }).catch(()=>{})
- return results.filter(x=>x.status==='fulfilled').length
 }
 export default async function handler(req,res){
  res.setHeader('Cache-Control','private, no-store')
@@ -50,7 +32,7 @@ export default async function handler(req,res){
      }
      if(new URL(req.url,'https://local').searchParams.has('admin')){
        if(!isAdmin(db,s))return send({auth:false,setup:!db.account})
-       return send({...publicData(db),cards:Object.fromEntries(Object.entries(db.cards||{}).map(([p,x])=>[p,x.count])),auth:true,vapid:pushKeys().publicKey,members:(db.members||[]).map(m=>({name:m.name,phone:m.phone,code:m.code,...memberStats(db,m)})),bookings:db.bookings.map(({lookup,origin,...b})=>b)})
+       return send({...publicData(db),cards:Object.fromEntries(Object.entries(db.cards||{}).map(([p,x])=>[p,x.count])),auth:true,messaging:pushSummary(db),vapid:pushKeys().publicKey,hiddenClients:db.hiddenClients||{},members:(db.members||[]).map(m=>rosterMember(db,m)),bookings:db.bookings.map(({lookup,origin,...b})=>b)})
      }
      return send(publicData(db))
    }
@@ -61,8 +43,8 @@ export default async function handler(req,res){
    if(['join','clientLogin','recoverClient'].includes(f.action)){
      const result=await update(db=>authenticate(db,f,ip))
      check(result,f.action==='join'?'Unable to join. Try signing in with your number.':'Check your mobile number and credentials.',401)
+     if(result.requiresPassword)return send({requiresPassword:true})
      res.setHeader('Set-Cookie',cookie('nailed_client',result.session,memberLifetime))
-     if(result.notify)await pushUpdates([result.notify])
      return send({ok:true,recovery:result.recovery})
    }
    if(['clientLogout','clientSubscribe','clientUnsubscribe'].includes(f.action)){
@@ -77,10 +59,6 @@ export default async function handler(req,res){
        subscribeClient(db,m,client,{endpoint,keys:{p256dh,auth}})
      })
      if(f.action==='clientLogout')res.setHeader('Set-Cookie',cookie('nailed_client','',0))
-     if(subscribe){
-       const n=await notify([f.subscription],{title:'Nailed',body:'Appointment and reward alerts are on.',client:true,tag:'client-test'}).catch(()=>0)
-       return send({ok:true,delivered:n>0})
-     }
      return send({ok:true})
    }
    if(f.action==='login'||f.action==='verify'){
@@ -118,7 +96,35 @@ export default async function handler(req,res){
      check(sent,'Could not deliver a test. Turn alerts back on and try again.',422)
      return send({sent})
    }
-   const notices=await update(db=>{
+   if(f.action==='alertPreferences'){
+     const prefs=await update(db=>{
+       const m=requireMember(db,client)
+       check(typeof f.weekly==='boolean'&&typeof f.offers==='boolean','Check the notification options.')
+       m.preferences={weekly:f.weekly,offers:f.offers}
+       return preferences(m)
+     })
+     return send(prefs)
+   }
+   if(f.action==='sendCampaign'){
+     const jobs=await update(db=>{
+       requireAdmin(db,s)
+       check(pushKeys().privateKey,'Notifications are unavailable.',503)
+       return reserveCampaign(db,f)
+     })
+     const accepted=await deliver(jobs)
+     await update(db=>{
+       const record=db.campaigns?.find(x=>x.id===f.requestId)
+       if(record)record.accepted=accepted
+     })
+     return send({accepted,devices:jobs.length})
+   }
+   if(f.action==='provisionClient'){
+     return send(await update(db=>{
+       requireAdmin(db,s)
+       return provisionClient(db,f)
+     }))
+   }
+   await update(db=>{
      requireAdmin(db,s)
      switch(f.action){
        case 'logout':
@@ -127,6 +133,15 @@ export default async function handler(req,res){
          break
        case 'save':db.config=validateConfig(f.config,db.config,db.bookings);break
        case 'stamp':return stamp(db,f)
+       case 'revokeInvitation':revokeInvitation(db,f);break
+       case 'linkVisit':linkVisit(db,f);break
+       case 'scheduleClient':scheduleClient(db,f);break
+       case 'archiveVisit':{
+         const previous=db.bookings.find(x=>x.id===f.id)?.status
+         const b=archiveVisit(db,f)
+         if(previous!==b.status)return rewardUpdates(db,b,previous)
+         break
+       }
        case 'amend':{
          const previous=db.bookings.find(x=>x.id===f.id)?.status
          return rewardUpdates(db,amend(db,f),previous)
@@ -143,7 +158,6 @@ export default async function handler(req,res){
        default:check(false,'Unknown action.')
      }
    })
-   await pushUpdates(notices)
    if(f.action==='logout')res.setHeader('Set-Cookie',[cookie('nailed_session','',0),cookie('nailed_proof','',0)])
    send({ok:true})
  }catch(e){

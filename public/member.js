@@ -8,7 +8,10 @@ const invite=new URLSearchParams(location.search).get('ref')?.trim().toUpperCase
 let member,vapid,config,recovery,requested=false
 let resume,wantsAlerts=false
 document.addEventListener('join-booking',event=>{resume=event.detail.resume;signup(event.detail.kind)})
-modal.addEventListener('close',()=>{resume=null;wantsAlerts=false})
+modal.addEventListener('close',()=>{
+ resume=null;wantsAlerts=false
+ if(!modal.open&&modal.querySelector('#joinForm'))modal.replaceChildren()
+})
 function describe(){
  return 'Friends who sign up with your code get 15% off their first appointment. You earn 25% off for every five friends who join.'
 }
@@ -17,7 +20,7 @@ export function loyaltyCard(m){
 }
 const accountButtons='<div class="account-pair"><button type="button" class="small primary" data-account>Join now</button><button type="button" class="small secondary" data-account="clientLogin">Sign in</button></div>'
 const alerts=notifications({
- signedIn:()=>!!member,key:()=>vapid,memberEnabled:()=>member?.alerts,guestButtons:accountButtons,
+ signedIn:()=>!!member,key:()=>vapid,memberEnabled:()=>member?.alerts,guestButtons:accountButtons,preferences:()=>member?.preferences,setPreferences:p=>{member.preferences=p},
  changed:enabled=>{if(member)member.alerts=enabled;$('#joinCard').hidden=true}
 })
 function homeCard(){
@@ -41,7 +44,7 @@ export function promptClient(){
  if(alerts.on())return
  card.innerHTML=`<button type="button" class="round" data-hide-invite aria-label="Dismiss">${icon('x')}</button>
   <h3>${member?'Stay updated':'Join Nailed'}</h3>
-  <p>${member?'Get appointment updates and coupon alerts.':'Earn 15% off with six stars, invite friends for 25% off, and get booking alerts.'}</p>
+  <p>${member?'Get appointment reminders and weekly fill-in reminders.':'Earn 15% off with six stars, invite friends for 25% off, and get booking alerts.'}</p>
   ${member?'':accountButtons}
   ${standalone()?alerts.button('primary small'):'<button class="line-link" data-install>'+icon('smartphone')+' Add to Home Screen</button>'}`
  card.hidden=false
@@ -57,6 +60,7 @@ export async function memberLoad(c){
 }
 export function memberInit(c){
  config=c
+ if(location.hash==='#signin'){openAccount('clientLogin');return true}
  if(location.hash==='#account'||invite){openAccount();return true}
  memberLoad(c).then(()=>setTimeout(promptClient,2500)).catch(()=>{})
  return false
@@ -71,26 +75,37 @@ function shareURL(){return location.origin+'/?ref='+member.code}
 async function copy(value){
  try{await navigator.clipboard.writeText(value);toast('Copied')}catch{prompt('Copy this text',value)}
 }
-function signup(kind='join'){
+function signup(kind='join',temporary=null){
  const joining=kind==='join',reset=kind==='recoverClient'
- const title=joining?'Join Nailed':reset?'Reset password':'Welcome back'
+ const title=temporary?'Choose your password':joining?'Join Nailed':reset?'Reset password':'Welcome back'
+ const intro=temporary?'Your temporary password worked. Set a private password to finish signing in.':
+  joining?'Sign up with a friend’s code for 15% off your first appointment. Earn 25% off for every five friends who join with your code.':
+  reset?'Enter your private recovery key and a new password.':'Sign in to see your appointments and rewards.'
  show(`<div class="eyebrow">My Nailed</div><h2>${title}</h2>
- <p>${joining?'Sign up with a friend’s code for 15% off your first appointment. Earn 25% off for every five friends who join with your code.':reset?'Enter your private recovery key and a new password.':'Sign in to see your appointments and rewards.'}</p>
+ <p>${intro}</p>
  <form id="joinForm">
  ${joining?'<label>Full name<input name="name" required autocomplete="name" minlength="2" maxlength="70"></label>':''}
- <label>Mobile number<input name="phone" type="tel" required maxlength="20" autocomplete="username" placeholder="(555) 555-0123"></label>
+ <label>Mobile number<input name="phone" type="tel" required maxlength="20" autocomplete="username" placeholder="(555) 555-0123" ${temporary?'readonly value="'+esc(temporary.phone)+'"':''}></label>
  ${reset?'<label>Recovery key<input name="key" required autocomplete="off" maxlength="32"></label>':''}
- <label>${reset?'New password':'Password'}<input name="password" type="password" required minlength="${clientPasswordMin}" maxlength="180" autocomplete="${kind==='clientLogin'?'current-password':'new-password'}" placeholder="At least ${clientPasswordMin} characters"></label>
+ <label>${reset||temporary?'New password':'Password'}<input name="password" type="password" required minlength="${clientPasswordMin}" maxlength="180" autocomplete="${kind==='clientLogin'&&!temporary?'current-password':'new-password'}" placeholder="At least ${clientPasswordMin} characters"></label>
+ ${temporary?'<label>Repeat new password<input name="repeat" type="password" required maxlength="180" autocomplete="new-password"></label>':''}
  ${joining?`<label>Referral code (optional)<input name="ref" autocomplete="off" maxlength="8" value="${esc(invite)}" placeholder="Friend’s code"></label>`:''}
- <p class="error" role="alert"></p><button type="submit" class="primary">${joining?'Create account':reset?'Reset password':'Sign in'} ${icon('arrow-right')}</button>
- </form><div class="member-links"><button class="line-link" data-auth="${joining||reset?'clientLogin':'join'}">${joining?'Already a member? Sign in':reset?'Back to sign in':'Create account'}</button>
- ${kind==='clientLogin'?'<button data-auth="recoverClient" class="line-link">Forgot password?</button>':''}</div>`)
+ <p class="error" role="alert"></p><button type="submit" class="primary">${temporary?'Save password and sign in':joining?'Create account':reset?'Reset password':'Sign in'} ${icon('arrow-right')}</button>
+ </form><div class="member-links"><button class="line-link" data-auth="${joining||reset||temporary?'clientLogin':'join'}">${joining?'Already a member? Sign in':reset||temporary?'Back to sign in':'Create account'}</button>
+ ${kind==='clientLogin'&&!temporary?'<button data-auth="recoverClient" class="line-link">Forgot password?</button>':''}</div>`)
  $('#joinForm').onsubmit=async e=>{
   e.preventDefault()
   const form=e.target,button=form.querySelector('button')
   button.disabled=true;button.textContent='One moment…'
   try{
-   const result=await api({...Object.fromEntries(new FormData(form)),action:kind})
+   const values=Object.fromEntries(new FormData(form))
+   if(temporary&&values.repeat!==values.password)throw Error('The passwords don’t match.')
+   const result=await api(temporary?{...temporary,action:'clientLogin',newPassword:values.password}:{...values,action:kind})
+   if(result.requiresPassword){
+     form.reset()
+     if(form.isConnected&&modal.open)signup('clientLogin',values)
+     return
+   }
    recovery=result.recovery;form.reset()
    if(invite)history.replaceState(null,'','/')
    await memberLoad(config)

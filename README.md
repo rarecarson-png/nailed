@@ -15,7 +15,8 @@ Configure the following values on the server only.
 - BLOB_READ_WRITE_TOKEN comes from the private store.
 - NAILED_SETUP_HASH is the lowercase SHA-256 hex digest of a random, privately delivered one-time setup code. This code only works before the owner creates a password. Changing it does not replace an existing password.
 - NAILED_MFA_KEY holds 32 random bytes encoded in base64url. Store it as a sensitive production variable and retain it across deploys so enrolled authenticators can be verified. Pending sign-ins expire after ten minutes. MFA enrollment encrypts the shared seed, and only hashes of the single-use recovery codes are stored.
-- NAILED_VAPID is the JSON string produced by web-push.generateVAPIDKeys(). Keep both keys stable. The browser only receives the public key after owner login.
+- NAILED_VAPID is the JSON string produced by web-push.generateVAPIDKeys(). Keep both keys stable. Signed-in members and the owner receive the public key.
+- CRON_SECRET protects the daily reminder job. Set it to a random secret in the Vercel production environment.
 
 Production uses studio/v1.json. Other Vercel environments use a separate preview path. The API reads private storage without CDN caching and uses conditional writes to prevent simultaneous updates from silently overwriting one another. The local tests exercise the shared scheduling rules and local write queue. The hosted storage behavior should also be checked after changes to the store or SDK.
 
@@ -42,4 +43,16 @@ A new client who signs up with a valid referral code automatically gets 15% off 
 
 On the admin schedule, use Client stars or the list under the schedule to add or undo stars. Each sixth stamp gives a 15% coupon and the next row starts empty. A used reward cannot be undone while its booking is active. A single coupon discounts the service and nail art, excluding the campus travel fee. The deposit stays the same. Canceling the appointment releases the coupon. Payments are arranged directly with Aniyah by Zelle or Apple Pay. Checking the deposit box confirms a pending visit and clearing it returns the visit to pending.
 
-Admin can turn off the client signup prompt under Pop-ups. Clients can reopen Home Screen & alerts in the footer. On iPhone, choose Share → Add to Home Screen in Safari, enable Open as Web App if shown, and tap Add. Open Nailed from the Home Screen, sign in and choose Allow notifications on the home page or in My Nailed. Select Allow on the system prompt. Notifications cover appointment changes and rewards. No automatic texts or charges are sent.
+Admin can turn off the client signup prompt under Pop-ups. Clients can reopen Home Screen & alerts in the footer. On iPhone, choose Share → Add to Home Screen in Safari, enable Open as Web App if shown, and tap Add. Open Nailed from the Home Screen, sign in and choose Allow notifications on the home page or in My Nailed. Select Allow on the system prompt. Members can manage alerts on the home page. Texts and payments are handled directly by Aniyah.
+
+## Managing clients and appointments
+
+Use Clients → Create account, or open a guest in Clients. Verify their phone number and select only their own visits to link. Share the generated temporary password privately. It appears once and expires after 24 hours. The client signs in and chooses a new password of at least eight characters. Under Studio-created, pending passwords can be replaced or revoked until activation. The directory shows contact details and setup status. It never displays saved passwords.
+
+Schedule includes call and text links, booking notes and deposit status. For a new manual or guest visit with a matching member number, open the appointment and confirm the account link once you have verified the client. Only linked appointments are visible on that account. Removing a pending or confirmed visit cancels it, frees the time and retains the payment record in Clients. Restoring the record leaves it canceled until you reopen it. Removing a name from the schedule’s client list only hides the name. Restore it under Clients or book another visit.
+
+## Notifications
+
+The daily job runs at 15:00 UTC. It uses Eastern dates and sends reminders for tomorrow’s confirmed appointments linked to an account. Sunday fill-in reminders are enabled by default for subscribed members. Members can turn them off in Manage notifications. Changes, stars and rewards do not generate client alerts.
+
+Clients can opt in separately to promotions and messages. In Admin → Notifications, refresh the audience, compose a title and message, check the preview and confirm to send. Counts show devices accepted by the push service. They do not confirm that someone read the notification. Signing out removes alerts for that session.

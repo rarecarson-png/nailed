@@ -20,7 +20,7 @@ export const startConfig = {
     'Give at least 48 hours’ notice to cancel or reschedule.',
     'A $10 late fee applies after 15 minutes. At 20 minutes, your appointment is canceled.',
     'Come with bare nails unless you’ve added a soak-off. I only remove my own work and don’t work over damaged nails or another artist’s set.',
-    'Book fills 2–3 weeks after your last appointment. Please come alone.',
+    'Book fills 2–3 weeks after your last appointment. Please come alone unless Aniyah has approved an extra guest in advance.',
     'At Winthrop, have a desk or table and two chairs ready. Text your building name and nail inspiration ahead of time.'
   ],
   hours:[null,[600,1080],[600,1080],[600,1080],[600,1080],[600,1080],null],blocks:[],dateHours:{}

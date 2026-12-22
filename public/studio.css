@@ -276,3 +276,53 @@ header .brand b{font-weight:400}
  .six-stars{font-size:18px;gap:1px}
 }
 @media(max-width:365px){.six-stars{font-size:16px}.give-star .small{padding:0 9px;gap:3px}.give-star{gap:5px}}
+
+/* Client directory and appointment actions */
+.direct-contact,.direct-contact a,.person-options,.visit-controls,.remove-visit{display:flex;align-items:center}
+.direct-contact{gap:19px;flex-wrap:wrap;row-gap:0}
+.direct-contact a,.remove-visit,.person-options button{gap:6px;min-height:40px;font-size:14px;font-weight:540}
+.direct-contact a:hover,.person-options button:hover,.remove-visit:hover{text-decoration:underline;text-underline-offset:4px}
+.direct-contact .icon,.remove-visit .icon{width:17px;height:17px}
+.visit-info{margin:0 20px 10px}
+.visit-note,.box .visit-note{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;background:var(--paper);padding:10px 13px;color:#3b3b39;margin:6px 0}
+.visit-note b{color:var(--ink);margin-right:5px}
+.visit-controls{justify-content:space-between;flex-wrap:wrap;gap:4px}
+.visit-controls .deposit-check{margin:0;min-height:40px}
+.remove-visit{color:#953645;font-size:13px}
+.client-filters{padding:0;gap:6px;margin:14px 0 10px}
+.person-info{min-width:0}
+.person-options{flex-wrap:wrap;gap:0 18px}
+.person-options button{font-size:13px;border-bottom:1px solid #bbb;min-height:31px}
+.person-options button[data-directory]{color:var(--muted)}
+.link-bookings{padding:14px 16px;margin:15px 0;border:1px solid var(--border)}
+.link-bookings legend{font-weight:600}
+.link-bookings .check{overflow-wrap:anywhere}
+#tempPassword{font:600 22px monospace;letter-spacing:1.2px;display:block;padding:18px 8px;text-align:center;user-select:all;margin:13px 0;background:var(--paper)}
+.message-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:15px;margin-top:22px}
+.message-grid .automation b{color:var(--ink)}
+.automation span{display:block;margin:0 0 20px;font-size:14px}
+#remaining{text-align:right;color:var(--muted);display:block;margin:4px 0 12px}
+.message-history article{padding:16px 0;border-top:1px solid var(--border);margin:14px 0 0}
+.message-history small{color:var(--muted)}
+.preview-message,.message-history article{overflow-wrap:anywhere;white-space:pre-wrap}
+@media(max-width:980px){
+ #tabs:not(:empty){gap:6px;flex-wrap:nowrap}
+ #tabs button{flex-direction:column;gap:4px;font-size:12px;padding:8px 4px}
+}
+@media(max-width:760px){
+ #tabs:not(:empty){gap:0}
+ #tabs button{font-size:11px;padding:8px 2px}
+ .visit-info{margin-inline:14px}
+ .client-heading .primary{font-size:13px;padding:0 10px;gap:6px}
+ .message-grid{grid-template-columns:1fr;gap:0}
+}
+@media(max-width:479px){
+ #tabs button:last-child{font-size:0;gap:0}
+ #tabs button:last-child:after{content:"Notify";font-size:11px;margin-top:4px}
+ .client-filters button{font-size:12px;padding:7px 9px}
+ .direct-contact a{min-height:42px}
+}
+@media(max-width:365px){
+ #tabs button,#tabs button:last-child:after{font-size:10px}
+ .visit-controls .deposit-check,.remove-visit{font-size:12px}
+}
