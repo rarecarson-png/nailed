@@ -301,7 +301,30 @@ header .brand b{font-weight:400}
 .message-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:15px;margin-top:22px}
 .message-grid .automation b{color:var(--ink)}
 .automation span{display:block;margin:0 0 20px;font-size:14px}
-#remaining{text-align:right;color:var(--muted);display:block;margin:4px 0 12px}
+.preset-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:18px 0}
+.preset-grid button{padding:12px 14px;text-align:left;border:1px solid var(--border)}
+.preset-grid button:hover{border-color:var(--ink)}
+.preset-grid button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+.preset-grid b{display:block;font-size:14px;letter-spacing:.035em}
+.preset-grid small{display:block;font-size:13px;opacity:.8;margin-top:2px}
+.message-title,.message-options{display:flex;align-items:center;gap:12px;font-size:14px}
+.message-title{padding:11px 0;border-block:1px solid var(--border)}
+.message-title span,.message-title .icon,#remaining{color:var(--muted)}
+.message-title .icon{width:15px;height:15px;margin-left:auto}
+.message-options{margin:-8px 0 10px;min-height:31px}
+.message-options .line-link{font-size:13px;padding:0}
+#resetMessage[hidden]{display:none}
+#remaining{margin-left:auto;font-size:13px}
+#broadcast textarea{line-height:1.45}
+.audience-link{text-decoration:underline;text-underline-offset:3px;color:var(--ink);font-weight:600}
+.subscribers-link{margin:10px 0 15px}
+.push-check{background:#157345;color:white;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;margin:0 1px 1px 5px;width:15px;height:15px;flex:none;border-radius:50%}
+.push-check .icon,.person-name .push-check .icon,.list-item .push-check .icon{width:11px;height:11px;stroke-width:3}
+.person-name .push-check{margin-left:2px}
+.people p .push-check{margin-left:0}
+.client-alerts{font-size:14px;margin:14px 0;color:var(--muted);line-height:1.7}
+.client-alerts b{color:#157345}
+@media(max-width:390px){.preset-grid button{padding:10px}.preset-grid small{font-size:12px}}
 .message-history article{padding:16px 0;border-top:1px solid var(--border);margin:14px 0 0}
 .message-history small{color:var(--muted)}
 .preview-message,.message-history article{overflow-wrap:anywhere;white-space:pre-wrap}

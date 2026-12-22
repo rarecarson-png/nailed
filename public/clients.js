@@ -13,7 +13,8 @@ export const contact=(phone,visit)=>`<div class="direct-contact">
  <a href="${visit?sms(phone,'Hi! It’s Aniyah from Nailed. I’m reaching out about your appointment on '+dateLabel(visit.date)+' at '+time(visit.start)+'. '):'sms:+1'+phone}">${icon('message-circle')} Text</a>
 </div>`
 export const notes=b=>b.notes?`<p class="visit-note"><b>Notes</b> ${esc(b.notes)}</p>`:''
-export const listItem=b=>`<button class="list-item" data-visit="${b.id}"><span><b>${esc(b.name)}</b><small>${dateLabel(b.date,{month:'short',day:'numeric'})} · ${time(b.start)} – ${time(b.start+b.mins)}</small><small>${esc(b.service)} · ${b.place}</small></span><span class="status ${b.status}">${b.archived?'Removed':b.status}</span>${icon('chevron-right')}</button>`
+export const pushCheck=active=>active?`<span class="push-check" role="img" aria-label="Push notifications on" title="Push notifications on">${icon('check')}</span>`:''
+export const listItem=b=>`<button class="list-item" data-visit="${b.id}"><span><b>${esc(b.name)}${pushCheck(b.pushActive)}</b><small>${dateLabel(b.date,{month:'short',day:'numeric'})} · ${time(b.start)} – ${time(b.start+b.mins)}</small><small>${esc(b.service)} · ${b.place}</small></span><span class="status ${b.status}">${b.archived?'Removed':b.status}</span>${icon('chevron-right')}</button>`
 
 function roster(state){
  const people=new Map()
@@ -50,16 +51,20 @@ function repeatable(m){
  return info?.id===entry.result.id&&info.until>Date.now()&&entry.expires>Date.now()
 }
 let searchText='',filter='All'
+export function clientFilter(value){
+ searchText=''
+ filter=value
+}
 export function clients(panel,state,home,load){
  const people=roster(state),hidden=p=>!!state.hiddenClients?.[p.phone]
  const find=phone=>people.find(x=>x.phone===phone)
- const filters={All:()=>true,Guests:p=>!p.member,Accounts:p=>!!p.member,'Studio-created':p=>p.member?.studioCreated}
+ const filters={All:()=>true,Guests:p=>!p.member,Accounts:p=>!!p.member,'Studio-created':p=>p.member?.studioCreated,'Notifications on':p=>!!p.member?.notifications,Promotions:p=>p.member?.notifications?.offers}
  if(people.some(hidden))filters.Hidden=hidden
  if(!filters[filter])filter='All'
  if(!home)panel.innerHTML=`<div class="row client-heading"><h2>Clients</h2><button class="primary small" data-create>${icon('plus')} Create account</button></div><div id="loyalty"></div>`
  const container=$('#loyalty')
  container.innerHTML=`<div class="box people"><div class="row"><h3>${home?'Client stars':'All clients'} (${home?people.filter(p=>!hidden(p)).length:people.length})</h3>${home?'<button type="button" class="line-link" data-tab="1">All clients '+icon('arrow-right')+'</button>':'<button class="line-link" data-reload>Refresh</button>'}</div>
- <p>${home?'Give a star after each visit. Six stars unlock 15% off.':'Select a name for account details, appointment history and notes.'}</p>
+ <p>${home?'Give a star after each visit. Six stars unlock 15% off.':pushCheck(true)+' Push notifications on. Select a name to see alert preferences and appointments.'}</p>
  ${home?'':`<div class="subnav client-filters">${Object.entries(filters).map(([k,fn])=>`<button data-filter="${k}" aria-pressed="${filter===k}">${k} (${people.filter(fn).length})</button>`).join('')}</div>`}
  <input id="search" type="search" aria-label="Find a client" placeholder="Search by name or mobile number" value="${esc(searchText)}"><div id="contacts"></div></div>`
  function results(){
@@ -67,7 +72,7 @@ export function clients(panel,state,home,load){
   const query=searchText.toLowerCase().trim(),digits=query.replace(/\D/g,'')
   $('#contacts').innerHTML=people.filter(p=>(home?!hidden(p):filters[filter](p))&&(!query||p.name.toLowerCase().includes(query)||digits&&p.phone.includes(digits))).map(p=>{
     const {phone,name,visits,member}=p,count=state.cards?.[phone]||0
-    return `<div class="person"><div class="person-info"><button class="person-name" data-client="${phone}"><b>${esc(name)} ${icon('chevron-right')}</b>
+    return `<div class="person"><div class="person-info"><button class="person-name" data-client="${phone}"><b>${esc(name)}${pushCheck(member?.notifications)} ${icon('chevron-right')}</b>
      <small>${status(member)} · ${visits.length} visit${visits.length===1?'':'s'}</small>${member?`<small>${member.referrals} referrals · ${member.coupons.length} coupons</small>`:''}</button>
      ${contact(phone)}
      <div class="person-options">${!member?`<button data-create="${phone}">Create account</button>`:''}
@@ -108,8 +113,9 @@ export function clients(panel,state,home,load){
    }catch(e){toast(e.message);btn.disabled=false}
  }
  function details(p){
-  const {member:m,phone}=p
-  show(`<div class="eyebrow">${status(m)}</div><h2>${esc(p.name)}</h2>${contact(phone)}
+  const {member:m,phone}=p,alerts=m?.notifications
+  show(`<div class="eyebrow">${status(m)}</div><h2>${esc(p.name)}${pushCheck(alerts)}</h2>${contact(phone)}
+   <div class="client-alerts">${alerts?`<b>Push notifications on</b> · ${alerts.devices} device${alerts.devices===1?'':'s'}<br>Appointment reminders on · Fill-ins ${alerts.weekly?'on':'off'}<br>Promotions and messages ${alerts.offers?'on':'off'}`:'No active push subscription'}</div>
    <div class="summary">${filled(state.cards?.[phone]||0)} / 6 stars${m?` · ${m.coupons.length} coupons · ${m.referrals} referrals<br>${m.invitation?'Temporary password expires':'Referral code'} · ${m.invitation?stampDate(m.invitation.until)+' ET':esc(m.code)}<br>${m.studioCreated?'Created by studio':'Joined'} · ${stampDate(m.joined)} ET${m.activated?'<br>Activated · '+stampDate(m.activated)+' ET':''}`:''}</div>
    ${repeatable(m)?'<button class="primary" id="viewTemporary">View temporary password</button>':''}
    ${!m||m.invitation?`<button class="primary" id="setupClient">${m?'Replace temporary password':'Create account'}</button>`:''}

@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto'
 import {initial} from '../lib/storage.js'
 import {issueReset,cancelReset,authenticate,memberFor,profile,rosterMember,provisionClient,revokeInvitation,linkVisit,rewardUpdates,stamp} from '../lib/members.js'
 import {archiveVisit,scheduleClient,amend} from '../lib/rules.js'
-import {bookingAlert,pushSummary,deliver,reserveCampaign,reserveReminders} from '../lib/push.js'
+import {adminPushState,bookingAlert,pushSummary,deliver,reserveCampaign,reserveReminders} from '../lib/push.js'
 import reminders from '../api/reminders.js'
 
 const phone='2025550148',name='Guest Example',now=Date.parse('2026-12-27T15:00:00Z')
@@ -104,7 +104,8 @@ test('Sunday reminders are limited to subscribed members. Only confirmed linked 
  assert.deepEqual([weekly,offers,subscribers],[1,1,2])
  const jobs=reserveReminders(db,new Date(now))
  assert.deepEqual(jobs.map(j=>[j.device.endpoint,j.payload.tag]),[['mock1','fill-2026-12-27'],['mock2','appointment-2026-12-28']])
- assert.match(jobs[1].payload.body,/10:00 AM and 3:00 PM/)
+ assert.ok(jobs.every(j=>j.payload.title==='Nailed !'))
+ assert.match(jobs[1].payload.body,/tomorrow at 10:00 AM and 3:00 PM/)
  assert.doesNotMatch(jobs[1].payload.body,/Private|2025550148/)
  assert.deepEqual(reserveReminders(db,new Date(now)),[])
  const sent=[]
@@ -125,6 +126,8 @@ test('Custom notifications require explicit opt-in and confirmation, reject chan
  const jobs=reserveCampaign(db,f,now)
  assert.deepEqual(jobs.map(j=>j.device.endpoint),['mock2'])
  assert.equal(jobs[0].payload.booking,true)
+ assert.equal(jobs[0].payload.title,'Nailed !')
+ assert.equal(db.campaigns[0].title,'Nailed !')
  assert.throws(()=>reserveCampaign(db,f,now+61000),/already/)
  assert.throws(()=>reserveCampaign(db,{...f,requestId:randomUUID()},now),/already/)
  assert.equal(db.campaigns.length,1)
@@ -192,11 +195,37 @@ test('Temporary reset passwords expire, can be replaced or canceled, and never l
 test('Only the admin booking alert includes the submitted name with date, service and Eastern time',()=>{
  const visitInfo=visit({service:'Gel manicure',name:'Jamie   Example'})
  const alert=bookingAlert(visitInfo)
- assert.match(alert.title,/Jamie Example/)
+ assert.equal(alert.title,'Nailed !')
+ assert.match(alert.body,/Jamie Example/)
  assert.match(alert.body,/Dec 28, 2026 at 10:00 AM ET · Gel manicure/)
  assert.doesNotMatch(JSON.stringify(alert),/2025550148|Private/)
  const db=clients()
  db.bookings=[{...visitInfo,memberId:2}]
  const reminders=reserveReminders(db,new Date(now))
  assert.doesNotMatch(JSON.stringify(reminders),/Jamie|Private/)
+})
+
+test('Green checks and promotion counts use the same live devices with no subscriptions or keys in the badge',()=>{
+ const db=clients()
+ db.members[0].devices.push({key:'k',subscription:{endpoint:'mock5'}},{key:'gone',subscription:{endpoint:'expired'}})
+ db.members[1].devices.push({key:'k',subscription:{endpoint:'mock5'}})
+ const {registered,messaging}=adminPushState(db,now)
+ assert.deepEqual([...registered.entries()],[
+  [1,{devices:2,weekly:true,offers:false}],
+  [2,{devices:1,weekly:false,offers:true}]
+ ])
+ assert.equal(registered.size,messaging.subscribers)
+ assert.equal([...registered.values()].filter(x=>x.offers).length,messaging.offers)
+ assert.equal(registered.has(3),false)
+ assert.equal(registered.has(4),false)
+ db.members[0].devices=[]
+ db.members[1].sessions=[]
+ assert.equal(adminPushState(db,now).registered.size,0)
+})
+test('The push sender enforces the studio title for every device, including booking tests and custom messages',async()=>{
+ const payloads=[{body:'Test',tag:'test'},{title:'Old title',body:'New promo',client:true},bookingAlert(visit({service:'Fill'}))]
+ const received=[]
+ await deliver(payloads.map(payload=>({device:{endpoint:'test'},payload})),async(d,p)=>received.push(JSON.parse(p)),{privateKey:'mock'})
+ assert.deepEqual(received.map(p=>p.title),payloads.map(()=>'Nailed !'))
+ assert.deepEqual(received.map(p=>p.body),payloads.map(p=>p.body))
 })

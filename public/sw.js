@@ -2,7 +2,7 @@ self.addEventListener('install',()=>self.skipWaiting())
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()))
 self.addEventListener('push',e=>{
  const d=e.data?.json()||{}
- e.waitUntil(self.registration.showNotification(d.title||'Nailed',{body:d.body||'Your schedule has changed.',icon:d.client?'/icon-192.png':'/admin-icon-192.png',tag:d.tag,data:{client:!!d.client,booking:!!d.booking}}))
+ e.waitUntil(self.registration.showNotification('Nailed !',{body:d.body||'Your schedule has changed.',icon:d.client?'/icon-192.png':'/admin-icon-192.png',tag:d.tag,data:{client:!!d.client,booking:!!d.booking}}))
 })
 self.addEventListener('notificationclick',e=>{
  e.notification.close()

@@ -1,5 +1,5 @@
 import {notifications,standalone} from './notifications.js'
-import {clients,contact,notes,listItem,clearRecent} from './clients.js'
+import {clients,contact,notes,listItem,clearRecent,clientFilter,pushCheck} from './clients.js'
 import {notificationsPage} from './send.js'
 import {availability} from './availability.js'
 import {rangeLabel} from './hours.js'
@@ -247,7 +247,7 @@ function addVisit(){
 function visit(id){
  const b=state.bookings.find(b=>b.id===id)
  const match=active(b)&&!b.memberId&&state.members?.find(m=>m.phone===b.phone)
- show(`<div class="eyebrow">${b.status} · ${id.slice(0,8)}</div><h2>${esc(b.name)}</h2>${contact(b.phone,b)}${summary(b)}${notes(b)}
+ show(`<div class="eyebrow">${b.status} · ${id.slice(0,8)}</div><h2>${esc(b.name)}${pushCheck(b.pushActive)}</h2>${contact(b.phone,b)}${summary(b)}${notes(b)}
  ${b.archived?`<button class="secondary" data-archive="${b.id}">Return record to schedule</button>`:`
  ${b.status==='Pending'?`<button class="primary" data-status="Confirmed">Confirm ${money(b.deposit)} deposit & booking</button>`:''}
  ${b.status==='Confirmed'?'<button class="primary" data-status="Completed">Mark completed</button><button class="secondary" data-status="Pending">Return to pending</button>':''}
@@ -397,6 +397,7 @@ document.addEventListener('click',async e=>{
  if('addService' in d||'removeService' in d||'undoService' in d)return editMenu(d)
  if('tab' in d){
    if(Number(d.tab)===tab||!canLeave())return
+   if(d.tab==='1')clientFilter(d.clientFilter||'All')
    dirty=false;tab=Number(d.tab);render();window.scrollTo({top:0,behavior:'instant'})
    if(tab===3)sync()
    return

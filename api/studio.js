@@ -1,9 +1,9 @@
 import {stamp,preferences,authenticate,memberFor,memberLifetime,requireMember,profile,rosterMember,issueReset,cancelReset,linkVisit,provisionClient,revokeInvitation,attachMember,rewardUpdates,subscribeClient,logoutMember} from '../lib/members.js'
 import {read,update} from '../lib/storage.js'
 import {check,hash,book,amend,archiveVisit,scheduleClient,receipt,validateConfig} from '../lib/rules.js'
-import {publicData} from '../public/model.js'
+import {publicData,pushTitle} from '../public/model.js'
 import {beginLogin,completeLogin,verifyResetCode,isAdmin,lifetime,challengeLifetime} from '../lib/auth.js'
-import {notify,bookingAlert,pushKeys,pushSummary,reserveCampaign,deliver} from '../lib/push.js'
+import {notify,bookingAlert,pushKeys,adminPushState,reserveCampaign,deliver} from '../lib/push.js'
 function requireAdmin(db,s){check(isAdmin(db,s),'Please sign in to the studio.',401)}
 function cookie(name,value,seconds){
  return name+'='+value+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+(value?seconds:0)+(process.env.VERCEL?'; Secure':'')
@@ -32,7 +32,11 @@ export default async function handler(req,res){
      }
      if(new URL(req.url,'https://local').searchParams.has('admin')){
        if(!isAdmin(db,s))return send({auth:false,setup:!db.account})
-       return send({...publicData(db),cards:Object.fromEntries(Object.entries(db.cards||{}).map(([p,x])=>[p,x.count])),auth:true,messaging:pushSummary(db),vapid:pushKeys().publicKey,hiddenClients:db.hiddenClients||{},members:(db.members||[]).map(m=>rosterMember(db,m)),bookings:db.bookings.map(({lookup,origin,...b})=>b)})
+       const {messaging,registered}=adminPushState(db)
+       return send({...publicData(db),cards:Object.fromEntries(Object.entries(db.cards||{}).map(([p,x])=>[p,x.count])),
+         auth:true,messaging,vapid:pushKeys().publicKey,hiddenClients:db.hiddenClients||{},
+         members:(db.members||[]).map(m=>({...rosterMember(db,m),notifications:registered.get(m.id)??null})),
+         bookings:db.bookings.map(({lookup,origin,...b})=>({...b,pushActive:!!b.memberId&&registered.has(b.memberId)}))})
      }
      return send(publicData(db))
    }
@@ -92,7 +96,7 @@ export default async function handler(req,res){
    if(f.action==='test'){
      const {db}=await read()
      requireAdmin(db,s)
-     const sent=await notify(db.devices.filter(x=>x.endpoint===f.endpoint),{title:'Nailed',body:'Booking alerts are on for this device.',tag:'test'})
+     const sent=await notify(db.devices.filter(x=>x.endpoint===f.endpoint),{title:pushTitle,body:'Booking alerts are on for this device.',tag:'test'})
      check(sent,'Could not deliver a test. Turn alerts back on and try again.',422)
      return send({sent})
    }

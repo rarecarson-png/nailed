@@ -1,5 +1,6 @@
 export const zone = 'America/New_York'
 export const clientPasswordMin = 8
+export const pushTitle = 'Nailed !'
 export const categories = ['Extensions','Natural nails','Campus appointments','Hand model']
 export const dayNames = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']
 export const startConfig = {
