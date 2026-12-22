@@ -48,7 +48,7 @@ async function notify(devices,body){
  if(!keys.privateKey)return 0
  const expired=[]
  const results=await Promise.allSettled(devices.map(async d=>{
-   try{await webpush.sendNotification(d,JSON.stringify(body),{timeout:5000,TTL:3600,vapidDetails:{subject:'https://nailed-by-niyah.vercel.app',...keys}})}
+   try{await webpush.sendNotification(d,JSON.stringify(body),{timeout:5000,TTL:3600,vapidDetails:{subject:'https://nailedbyniyahh.vercel.app',...keys}})}
    catch(e){if([404,410].includes(e.statusCode))expired.push(d.endpoint);throw e}
  }))
  if(expired.length)await update(db=>{db.devices=db.devices.filter(d=>!expired.includes(d.endpoint))}).catch(()=>{})
