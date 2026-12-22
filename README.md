@@ -33,3 +33,13 @@ Production uses studio/v1.json. Other Vercel environments use a separate preview
 
 The six original nail photographs appear in the interactive gallery and hero. The portrait is from the artist's supplied introduction. Photos are for this artist's website only. Font and Lucide licenses are bundled into dist/licenses.txt during build.
 
+
+## Client accounts, payments and rewards
+
+Clients may book as guests. My Nailed accepts a name, mobile number, password and optional invite code. A private recovery key is shown during setup. Client sessions and push registrations are separate from studio access. Signing up does not expose guest appointment history. Signed-in clients can see visits they book with their account. Guest loyalty stamps follow the mobile number when that client registers.
+
+A new account that uses a valid referral code receives a single 5% coupon. The account that shared the code earns a 25% coupon on every fifth distinct signup. Codes are applied on signup only. There is one account per mobile number, with no SMS ownership check. Check unexpected referral activity before accepting deposits.
+
+On the admin schedule, use Client stars or the list under the schedule to add or undo stars. Each sixth stamp gives a 15% coupon and the next row starts empty. A used reward cannot be undone while its booking is active. A single coupon discounts the service and nail art, excluding the campus travel fee. The deposit stays the same. Canceling the appointment releases the coupon. Payments are arranged directly with Aniyah by Zelle or Apple Pay. Checking the deposit box confirms a pending visit and clearing it returns the visit to pending.
+
+Admin can turn off the client signup prompt under Pop-ups. Clients can reopen Home Screen & alerts in the footer or My Nailed at any time. On iPhone, install the client page from Safari, open it from the Home Screen and sign in before enabling notifications. Notifications cover appointment changes and rewards. No automatic texts or charges are sent.

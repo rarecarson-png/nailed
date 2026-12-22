@@ -1,3 +1,4 @@
+import {stamp,authenticate,memberFor,memberLifetime,requireMember,profile,memberStats,attachMember,rewardUpdates,subscribeClient,logoutMember} from '../lib/members.js'
 import {read,update} from '../lib/storage.js'
 import {check,hash,book,amend,receipt,validateConfig} from '../lib/rules.js'
 import {publicData,dateLabel,time} from '../public/model.js'
@@ -16,6 +17,9 @@ function subValid(d){
     Buffer.from(d.keys.p256dh,'base64url').length===65&&Buffer.from(d.keys.auth,'base64url').length===16
  }catch{return false}
 }
+async function pushUpdates(notices){
+ if(notices?.length)await Promise.all(notices.filter(n=>n.devices.length).map(n=>notify(n.devices,{title:'Nailed',body:n.message,client:true,tag:'client-update'}).catch(()=>0)))
+}
 async function notify(devices,body){
  const keys=pushKeys()
  if(!keys.privateKey)return 0
@@ -24,7 +28,10 @@ async function notify(devices,body){
    try{await webpush.sendNotification(d,JSON.stringify(body),{timeout:5000,TTL:3600,vapidDetails:{subject:'https://nailedbyniyahh.vercel.app',...keys}})}
    catch(e){if([404,410].includes(e.statusCode))expired.push(d.endpoint);throw e}
  }))
- if(expired.length)await update(db=>{db.devices=db.devices.filter(d=>!expired.includes(d.endpoint))}).catch(()=>{})
+ if(expired.length)await update(db=>{
+    db.devices=db.devices.filter(d=>!expired.includes(d.endpoint))
+    for(const m of db.members||[])m.devices=m.devices.filter(d=>!expired.includes(d.subscription.endpoint))
+   }).catch(()=>{})
  return results.filter(x=>x.status==='fulfilled').length
 }
 export default async function handler(req,res){
@@ -33,12 +40,17 @@ export default async function handler(req,res){
  const send=(data,code=200)=>{res.statusCode=code;res.setHeader('Content-Type','application/json');res.end(JSON.stringify(data))}
  try{
    const s=(req.headers.cookie||'').match(/(?:^|;\s*)nailed_session=([a-zA-Z0-9_-]+)/)?.[1]||''
+   const client=(req.headers.cookie||'').match(/(?:^|;\s*)nailed_client=([a-zA-Z0-9_-]+)/)?.[1]||''
    const ip=hash((process.env.NAILED_SETUP_HASH||'')+(req.headers['x-vercel-forwarded-for']||req.headers['x-forwarded-for']||req.socket?.remoteAddress||'local').split(',')[0])
    if(req.method==='GET'){
      const {db}=await read()
+     if(new URL(req.url,'https://local').searchParams.has('member')){
+       const m=memberFor(db,client)
+       return send({...profile(db,m,client),vapid:m?pushKeys().publicKey:undefined})
+     }
      if(new URL(req.url,'https://local').searchParams.has('admin')){
        if(!isAdmin(db,s))return send({auth:false,setup:!db.account})
-       return send({...publicData(db),auth:true,vapid:pushKeys().publicKey,bookings:db.bookings.map(({lookup,origin,...b})=>b)})
+       return send({...publicData(db),cards:Object.fromEntries(Object.entries(db.cards||{}).map(([p,x])=>[p,x.count])),auth:true,vapid:pushKeys().publicKey,members:(db.members||[]).map(m=>({name:m.name,phone:m.phone,code:m.code,...memberStats(db,m)})),bookings:db.bookings.map(({lookup,origin,...b})=>b)})
      }
      return send(publicData(db))
    }
@@ -46,6 +58,31 @@ export default async function handler(req,res){
    check(req.headers['content-type']?.split(';')[0]==='application/json'&&req.headers['x-nailed']==='1'&&(!req.headers.origin||new URL(req.headers.origin).host===req.headers.host),'Use the studio website.',403)
    const f=req.body
    check(f&&typeof f==='object'&&JSON.stringify(f).length<60000)
+   if(['join','clientLogin','recoverClient'].includes(f.action)){
+     const result=await update(db=>authenticate(db,f,ip))
+     check(result,f.action==='join'?'Unable to join. Try signing in with your number.':'Check your mobile number and credentials.',401)
+     res.setHeader('Set-Cookie',cookie('nailed_client',result.session,memberLifetime))
+     if(result.notify)await pushUpdates([result.notify])
+     return send({ok:true,recovery:result.recovery})
+   }
+   if(['clientLogout','clientSubscribe','clientUnsubscribe'].includes(f.action)){
+     const subscribe=f.action==='clientSubscribe'
+     await update(db=>{
+       const m=requireMember(db,client)
+       if(f.action==='clientLogout')return logoutMember(m,client)
+       if(!subscribe){m.devices=m.devices.filter(x=>x.key!==hash(client));return}
+       check(subValid(f.subscription),'Unable to register this device.')
+       const {endpoint,keys:{p256dh,auth}}=f.subscription
+       check(!db.devices.some(x=>x.endpoint===endpoint),'Use the client site for these notifications.')
+       subscribeClient(db,m,client,{endpoint,keys:{p256dh,auth}})
+     })
+     if(f.action==='clientLogout')res.setHeader('Set-Cookie',cookie('nailed_client','',0))
+     if(subscribe){
+       const n=await notify([f.subscription],{title:'Nailed',body:'Appointment and reward alerts are on.',client:true,tag:'client-test'}).catch(()=>0)
+       return send({ok:true,delivered:n>0})
+     }
+     return send({ok:true})
+   }
    if(f.action==='login'||f.action==='verify'){
      const first=f.action==='login'
      const proof=(req.headers.cookie||'').match(/(?:^|;\s*)nailed_proof=([a-zA-Z0-9_-]+)/)?.[1]||''
@@ -60,7 +97,11 @@ export default async function handler(req,res){
      return send({ok:true,...payload})
    }
    if(f.action==='book'){
-     const {b,secret,devices}=await update(db=>book(db,f,ip))
+     const {b,secret,devices}=await update(db=>{
+       const result=book(db,f,ip)
+       attachMember(db,result.b,f,client)
+       return result
+     })
      if(devices.length)await notify(devices,{title:'New appointment request',body:dateLabel(b.date)+' at '+time(b.start)+' · '+b.service,tag:b.id}).catch(()=>{})
      return send({receipt:receipt(b),secret},201)
    }
@@ -77,7 +118,7 @@ export default async function handler(req,res){
      check(sent,'Could not deliver a test. Turn alerts back on and try again.',422)
      return send({sent})
    }
-   await update(db=>{
+   const notices=await update(db=>{
      requireAdmin(db,s)
      switch(f.action){
        case 'logout':
@@ -85,7 +126,11 @@ export default async function handler(req,res){
          db.devices=db.devices.filter(x=>x.endpoint!==f.endpoint)
          break
        case 'save':db.config=validateConfig(f.config,db.config,db.bookings);break
-       case 'amend':amend(db,f);break
+       case 'stamp':return stamp(db,f)
+       case 'amend':{
+         const previous=db.bookings.find(x=>x.id===f.id)?.status
+         return rewardUpdates(db,amend(db,f),previous)
+       }
        case 'manual':book(db,f,ip,undefined,true);break
        case 'subscribe':{
          const d=f.subscription
@@ -98,6 +143,7 @@ export default async function handler(req,res){
        default:check(false,'Unknown action.')
      }
    })
+   await pushUpdates(notices)
    if(f.action==='logout')res.setHeader('Set-Cookie',[cookie('nailed_session','',0),cookie('nailed_proof','',0)])
    send({ok:true})
  }catch(e){

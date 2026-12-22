@@ -1,3 +1,4 @@
+import {couponTitle} from './rewards.js'
 import {time,dateLabel,plusDay,slots,formatted,duration,money} from './model.js'
 export const $=q=>document.querySelector(q)
 export const esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'",'&#39;')
@@ -50,10 +51,10 @@ export function calendar(month,selected,available,now,admin=false){
  }
  return `<div class="calendar"><div class="row"><button type="button" class="round" aria-label="Previous month" data-month="-1" ${!admin&&month<=monthOf(now.today)?'disabled':''}>${icon('chevron-left')}</button><strong>${dateLabel(month,{month:'long',year:'numeric'})}</strong><button type="button" class="round" aria-label="Next month" data-month="1" ${!admin&&end>now.through?'disabled':''}>${icon('chevron-right')}</button></div><div class="dates">${'SMTWTFS'.split('').map(d=>'<small>'+d+'</small>').join('')}${days}</div></div>`
 }
-export const summary=b=>`<section class="summary"><div class="row"><strong>${esc(b.service)}</strong><b>${money(b.price,b.max)}</b></div><div>${esc(b.detail)}</div><div>${b.place} · ${duration(b.mins)}</div>${b.date?`<strong>${dateLabel(b.date)} · ${time(b.start)} – ${time(b.start+b.mins)}</strong>`:''}</section>`
+export const summary=b=>`<section class="summary"><div class="row"><strong>${esc(b.service)}</strong><b>${money(b.price,b.max)}</b></div>${b.discount?`<div class="reward-used">${esc(couponTitle[b.discount])} · Was ${money(b.original,b.originalMax)}</div>`:''}<div>${esc(b.detail)}</div><div>${b.place} · ${duration(b.mins)}</div>${b.date?`<strong>${dateLabel(b.date)} · ${time(b.start)} – ${time(b.start+b.mins)}</strong>`:''}</section>`
 export const announcement=a=>`<div class="eyebrow">Nailed by Niyah</div><h2>${esc(a.title)}</h2><p class="copy">${esc(a.message)}</p><button class="primary" data-dismiss>${esc(a.button)} ${icon('arrow-right')}</button>`
 export function policies(c){
  const labels=['Cancellations','Late arrivals','Nail prep','Fills & guests','Campus visits']
  const icons=['calendar-x','clock','heart','user','graduation-cap']
- return `<div class="deposit"><strong>${money(c.deposit)} non-refundable deposit</strong><p>Text Aniyah directly at <a href="${sms(c.phone)}">${formatted(c.phone)}</a> for payment instructions and the address. Your deposit goes toward your total. Your appointment is confirmed once Aniyah verifies payment.</p></div><div class="rules">${c.policies.map((p,i)=>`<div>${icon(icons[i])}<span><strong>${labels[i]}</strong>${esc(p)}${i===4?' A '+money(c.travel.price)+' travel fee applies.':''}</span></div>`).join('')}</div>`
+ return `<div class="deposit"><strong>${money(c.deposit)} non-refundable deposit</strong><p>Aniyah accepts Zelle and Apple Pay at <a href="${sms(c.phone)}">${formatted(c.phone)}</a>. Text her directly for the deposit and address. Your deposit goes toward your total. Your appointment is confirmed once Aniyah verifies payment.</p></div><div class="rules">${c.policies.map((p,i)=>`<div>${icon(icons[i])}<span><strong>${labels[i]}</strong>${esc(p)}${i===4?' A '+money(c.travel.price)+' travel fee applies.':''}</span></div>`).join('')}</div>`
 }

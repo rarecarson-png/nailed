@@ -28,7 +28,8 @@ export const duration=n=>[Math.floor(n/60)?Math.floor(n/60)+' hr':'',n%60?n%60+'
 export const time=n=>(Math.floor(n/60)%12||12)+':'+String(n%60).padStart(2,'0')+(n<720?' AM':' PM')
 export const digits=s=>String(s??'').replace(/\D/g,'').replace(/^1(?=\d{10}$)/,'')
 export const formatted=n=>n.slice(0,3)+'-'+n.slice(3,6)+'-'+n.slice(6)
-export const money=(n,max=n)=>'$'+n+(max>n?'–$'+max:'')
+const dollars=n=>Number.isInteger(n)?n.toString():Number(n).toFixed(2)
+export const money=(n,max=n)=>'$'+dollars(n)+(max>n?'–$'+dollars(max):'')
 export const dateLabel=(d,opts={weekday:'short',month:'short',day:'numeric',year:'numeric'})=>new Date(d+'T12:00:00Z').toLocaleDateString('en-US',{...opts,timeZone:'UTC'})
 export const plusDay=(d,n)=>new Date(Date.parse(d+'T12:00Z')+n*86400000).toISOString().slice(0,10)
 export function clock(now=new Date()){

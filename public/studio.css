@@ -240,3 +240,34 @@ header .brand b{font-weight:400}
  .cell-hours{font-size:9px}.cell-main b{font-size:12px;min-width:20px}
  .save-controls .primary{min-width:63px}.save-controls .secondary{padding:0 9px}
 }
+
+/* Clients and loyalty */
+#loyalty{margin-top:18px;scroll-margin-top:16px}
+.stamp-link{display:flex;width:max-content;margin-top:10px}
+.people input[type=search]{margin:3px 0 17px}
+.people small,.with-deposit>small{color:var(--muted)}
+.person,.give-star,.give-star>span,.person-name b{display:flex;align-items:center}
+.person{border-top:1px solid var(--border);justify-content:space-between;gap:12px;padding:14px 0}
+.person-name{text-align:left;min-width:0;overflow-wrap:anywhere}
+.person-name b{font-size:16px;gap:4px}
+.person-name .icon{width:16px}
+.person-name small{display:block;margin-top:3px}
+.give-star{gap:8px;flex:none}
+.give-star>span{margin-right:12px;gap:10px}
+.six-stars{display:inline-flex;align-items:center;white-space:nowrap;gap:3px;font:20px/1 Arial,sans-serif}
+.six-stars b{font-weight:400}
+.give-star .round{border:1px solid var(--border)}
+.give-star .small{min-height:40px;padding:0 14px;gap:6px}
+.with-deposit .list-item{padding-bottom:9px}
+.deposit-check,.with-deposit>small{display:flex;margin:0 20px 12px;padding:4px 0 6px;gap:8px;font-size:13px;align-items:center}
+.deposit-check input{width:18px;height:18px;margin:0}
+.reward-used{color:#20563e}
+@media(max-width:680px){
+ .person{align-items:stretch;flex-direction:column;gap:9px}
+ .give-star>span{margin-right:auto;gap:5px}
+ .deposit-check,.with-deposit>small{margin-left:14px}
+ .give-star .round{width:36px;height:38px}
+ .give-star .small{min-height:38px}
+ .six-stars{font-size:18px;gap:1px}
+}
+@media(max-width:365px){.six-stars{font-size:16px}.give-star .small{padding:0 9px;gap:3px}.give-star{gap:5px}}
