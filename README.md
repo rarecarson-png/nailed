@@ -31,5 +31,5 @@ Production uses studio/v1.json. Other Vercel environments use a separate preview
 
 ## Assets
 
-All nail photography and the artist portrait are crops of the artist's supplied screenshots. The animal-print background is decorative. Photos are for this artist's website only. Font and Lucide licenses are bundled into dist/licenses.txt during build.
+The six original nail photographs appear in the interactive gallery and hero. The portrait is from the artist's supplied introduction. Photos are for this artist's website only. Font and Lucide licenses are bundled into dist/licenses.txt during build.
 

@@ -1,25 +1,56 @@
 import {useLength,useArt,useRemoval,categories,options,quote,slots,duration,time,dateLabel,money,formatted,plusDay,startConfig} from './model.js'
 import {announcement,$,show,modal,esc,api,icon,toast,logo,sms,policies,calendar,summary,monthOf,moveMonth,instagram} from './ui.js'
-import {art} from './art.js'
 $('#logo').innerHTML=logo
 $('.ig').innerHTML=instagram
-const photos=[['leopard','Pink French tips with leopard and zebra print'],['zebra','Sculpted pink flowers and black flame tips'],['shell','Crystal and seashell nail art'],['pink','Custom pink character art'],['chrome','Pink and silver chrome details']]
-let index=0
-const img=n=>`<img src="/${photos[n][0]}.webp" alt="${photos[n][1]}">`
+const photos=[
+ ['pink-hibiscus','Pink floral French tips with pearls and glitter'],
+ ['flower-flames','Black and white flames, zebra tips and pink flowers'],
+ ['pearls','Pearls and rose gold shells on blush almond nails'],
+ ['tropical-fruit','Hand-painted citrus and papayas with pink blossoms'],
+ ['gold-turquoise','Gold-tipped almond nails with turquoise gems'],
+ ['beach-day','Pink floral nails and a white knit sweater at the beach']
+]
+let index=0,previewIndex=0
+const img=(n,attrs='')=>`<img ${attrs} src="/${photos[n][0]}.webp" alt="${photos[n][1]}">`
+const loop=n=>(n+photos.length)%photos.length
 function cycle(n){
- index=(n+photos.length)%photos.length
- $('.left').innerHTML=img(index)
- $('.right').innerHTML=img((index+1)%photos.length)
- $('#pager').innerHTML=photos.map((p,i)=>`<button aria-label="Show ${p[1]}" data-pic="${i}" aria-pressed="${i===index}"></button>`).join('')
+ index=loop(n)
+ for(const [offset,el] of [...document.querySelectorAll('.print')].entries()){
+  const [file,alt]=photos[loop(index+offset)]
+  const image=el.querySelector('img')
+  image.src='/'+file+'.webp'
+  image.alt=alt
+  el.setAttribute('aria-label','View '+alt)
+ }
+ $('#pager').innerHTML=`<strong>${String(index+1).padStart(2,'0')}</strong><span style="--page:${(index+1)*100/photos.length}%"></span>${String(photos.length).padStart(2,'0')}`
 }
 cycle(0)
+$('#photoGrid').innerHTML=[3,2,5,4].map(i=>`<button data-photo="${i}" aria-label="View ${photos[i][1]}">${img(i,'loading="lazy" decoding="async"')}<span>${icon('arrow-up-right')}</span></button>`).join('')
 function preview(n){
- cycle(n)
- show(`<div class="eyebrow">Nailed by Niyah</div><h2>Nail cam</h2>${img(index).replace('<img','<img id="gallerypic"')}<div class="row"><button class="round" data-slide="-1" aria-label="Previous photo">${icon('arrow-left')}</button><p>${index+1} / ${photos.length}</p><button class="round" data-slide="1" aria-label="Next photo">${icon('arrow-right')}</button></div><button class="primary" data-book>Book a set ${icon('arrow-up-right')}</button>`)
+ previewIndex=loop(n)
+ show(`<div class="eyebrow">Nailed by Niyah</div><h2>Selected work</h2>${img(previewIndex,'id="gallerypic"')}<div class="row"><button class="round" data-slide="-1" aria-label="Previous photo">${icon('arrow-left')}</button><p>${previewIndex+1} / ${photos.length}</p><button class="round" data-slide="1" aria-label="Next photo">${icon('arrow-right')}</button></div><button class="primary" data-book>Book a set ${icon('arrow-up-right')}</button>`)
 }
+document.addEventListener('keydown',event=>{
+ if(!modal.open||!$('#gallerypic'))return
+ if(event.key==='ArrowLeft'||event.key==='ArrowRight')preview(previewIndex+(event.key==='ArrowLeft'?-1:1))
+ if(event.key==='Escape'&&modal.classList.contains('inline-flow'))modal.close()
+})
+let swipe
+modal.addEventListener('touchstart',event=>{swipe=event.target.id==='gallerypic'?event.touches[0]:null},{passive:true})
+modal.addEventListener('touchend',event=>{
+ if(!swipe||!$('#gallerypic'))return
+ const point=event.changedTouches[0],dx=point.clientX-swipe.clientX
+ if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(point.clientY-swipe.clientY))preview(previewIndex-Math.sign(dx))
+ swipe=null
+},{passive:true})
 let touch
-$('.prints').ontouchstart=e=>{touch=e.touches[0].clientX}
-$('.prints').ontouchend=e=>{let dx=e.changedTouches[0].clientX-touch;if(Math.abs(dx)>45)cycle(index-Math.sign(dx))}
+$('.prints').ontouchstart=e=>{touch=e.touches[0]}
+$('.prints').ontouchend=e=>{
+ if(!touch)return
+ const point=e.changedTouches[0],dx=point.clientX-touch.clientX
+ if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(point.clientY-touch.clientY))cycle(index-Math.sign(dx))
+ touch=null
+}
 function toggle(open){
  $('#nav').classList.toggle('open',open)
  $('.toggle').setAttribute('aria-expanded',String(open))
@@ -62,7 +93,7 @@ function welcome(){
 }
 modal.addEventListener('close',()=>{configureDialogs();step=0})
 function home(){
- $('#cards').innerHTML=cats().map(i=>`<button class="card" data-menu="${i}">${art(i)}${icon('arrow-up-right')}<b>${categories[i]}</b><span>${i===0&&options(c,i).some(s=>s.id!=='fill')?'Full sets from':'From'} ${money(low(i))}${i===2?' · Winthrop':''}</span></button>`).join('')
+ $('#cards').innerHTML=cats().map(i=>`<button class="card" data-menu="${i}">${icon('arrow-up-right')}<b>${categories[i]}</b><span>${i===0&&options(c,i).some(s=>s.id!=='fill')?'Full sets from':'From'} ${money(low(i))}${i===2?' · Winthrop':''}</span></button>`).join('')
  menu();configureDialogs()
  $('#rules').innerHTML=policies(c)
  document.querySelectorAll('.contact').forEach(a=>a.href=sms(c.phone))
@@ -111,7 +142,7 @@ function draw(n=step){
  if(n===1){
  html+=`<div class="eyebrow">Before you book</div><h2>Booking policies</h2>${c.announcements.bookingNote?`<p class="copy banner">${esc(c.announcements.bookingNote)}</p>`:''}${policies(c)}<div class="forward"><label class="check"><input type="checkbox" id="accept" ${f.accepted?'checked':''}>I’ve read and agree to the booking policies.</label>${next(chosen?'Customize my set':'Choose my service')}</div>`
  }else if(n===2){
- html+='<h2>Choose a service</h2>'+cats().map(i=>`<button class="choice" data-cat="${i}">${art(i)}<span><b>${categories[i]}</b><small>${i===0&&options(c,i).some(s=>s.id!=='fill')?'Full sets from':'From'} ${money(low(i))}</small></span>${icon('chevron-right')}</button>`).join('')
+ html+='<h2>Choose a service</h2>'+cats().map(i=>`<button class="choice" data-cat="${i}"><span><b>${categories[i]}</b><small>${i===0&&options(c,i).some(s=>s.id!=='fill')?'Full sets from':'From'} ${money(low(i))}</small></span>${icon('chevron-right')}</button>`).join('')
  }else if(n===3){
  html+=`<h2>${categories[f.cat]}</h2>${f.cat===2?`<div class="summary">Winthrop dorm visits include ${money(c.travel.price)} for travel and ${duration(c.travel.mins)} of extra time.</div>`:''}`
  html+=options(c,f.cat).map(s=>`<button class="choice" data-service="${s.id}"><span><b>${esc(s.name)}</b><small>${esc(s.description)}</small></span><span>${money(s.price+(f.cat===2?c.travel.price:0))}+<small>${duration(s.mins+(f.cat===2?c.travel.mins:0))}</small></span>${icon('chevron-right')}</button>`).join('')
@@ -189,10 +220,11 @@ document.addEventListener('click',async e=>{
  if('menu' in d){menuCat=+d.menu;menu();$('#menu').scrollIntoView();return}
  if('book' in d)return start(d.book===''?null:+d.book,d.pick)
  if('saved' in d)return lookup(localStorage.getItem('nailed.latest'))
- if('pic' in d)return cycle(+d.pic)
- if('slide' in d)return preview(index+Number(d.slide))
+ if('turn' in d)return cycle(index+Number(d.turn))
+ if('photo' in d)return preview(Number(d.photo))
+ if('slide' in d)return preview(previewIndex+Number(d.slide))
  if(el.matches('.left'))return preview(index)
- if(el.matches('.right'))return cycle(index+1)
+ if(el.matches('.right'))return preview(index+1)
  if('back' in d)return draw((step===3&&pre!=null)||(step===4&&chosen)?1:step-1)
  if('next' in d){
   if(step===4){
