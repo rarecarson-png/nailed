@@ -1,5 +1,5 @@
 import {$,api,esc,icon,show,modal,toast,summary,sms} from './ui.js'
-import {formatted} from './model.js'
+import {clientPasswordMin,formatted} from './model.js'
 import {stars,filled,couponTitle} from './rewards.js'
 
 import {notifications,standalone} from './notifications.js'
@@ -80,7 +80,7 @@ function signup(kind='join'){
  ${joining?'<label>Full name<input name="name" required autocomplete="name" minlength="2" maxlength="70"></label>':''}
  <label>Mobile number<input name="phone" type="tel" required maxlength="20" autocomplete="username" placeholder="(555) 555-0123"></label>
  ${reset?'<label>Recovery key<input name="key" required autocomplete="off" maxlength="32"></label>':''}
- <label>${reset?'New password':'Password'}<input name="password" type="password" required minlength="12" maxlength="180" autocomplete="${kind==='clientLogin'?'current-password':'new-password'}" placeholder="At least 12 characters"></label>
+ <label>${reset?'New password':'Password'}<input name="password" type="password" required minlength="${clientPasswordMin}" maxlength="180" autocomplete="${kind==='clientLogin'?'current-password':'new-password'}" placeholder="At least ${clientPasswordMin} characters"></label>
  ${joining?`<label>Referral code (optional)<input name="ref" autocomplete="off" maxlength="8" value="${esc(invite)}" placeholder="Friend’s code"></label>`:''}
  <p class="error" role="alert"></p><button type="submit" class="primary">${joining?'Create account':reset?'Reset password':'Sign in'} ${icon('arrow-right')}</button>
  </form><div class="member-links"><button class="line-link" data-auth="${joining||reset?'clientLogin':'join'}">${joining?'Already a member? Sign in':reset?'Back to sign in':'Create account'}</button>

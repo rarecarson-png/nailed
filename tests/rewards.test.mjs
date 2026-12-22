@@ -9,6 +9,19 @@ const ownerPhone='2025550146',session='local test only'
 const join={action:'join',name:'Sample Member',phone:ownerPhone,password:'test example password'}
 const account=()=>({id:'unique',name:join.name,phone:ownerPhone,code:'11223344',coupons:[],devices:[],sessions:[{key:hash(session),until:Date.now()+60000}]})
 const visit={id:'visit',phone:ownerPhone,price:50,max:70,status:'Pending'}
+test('client signup, login and password reset accept eight characters and reject seven',async()=>{
+ const db=initial()
+ const auth=(action,password,key)=>authenticate(db,{...join,action,password,key},'test')
+ for(const action of ['join','clientLogin','recoverClient']){
+   await assert.rejects(auth(action,'1234567'),/at least 8 characters/)
+ }
+ const created=await auth('join','test1234')
+ const client=memberFor(db,created.session)
+ assert.equal(memberFor(db,(await auth('clientLogin','test1234')).session),client)
+ const reset=await auth('recoverClient','test5678',created.recovery)
+ assert.equal(memberFor(db,reset.session),client)
+ assert.equal(memberFor(db,(await auth('clientLogin','test5678')).session),client)
+})
 test('only new signups count toward consecutive referral rewards',async()=>{
  const db=initial(),m=account()
  db.members=[m]
