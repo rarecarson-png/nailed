@@ -14,16 +14,18 @@ Configure the following values on the server only.
 
 - BLOB_READ_WRITE_TOKEN comes from the private store.
 - NAILED_SETUP_HASH is the lowercase SHA-256 hex digest of a random, privately delivered one-time setup code. This code only works before the owner creates a password. Changing it does not replace an existing password.
+- NAILED_MFA_KEY holds 32 random bytes encoded in base64url. Store it as a sensitive production variable and retain it across deploys so enrolled authenticators can be verified. Pending sign-ins expire after ten minutes. MFA enrollment encrypts the shared seed, and only hashes of the single-use recovery codes are stored.
 - NAILED_VAPID is the JSON string produced by web-push.generateVAPIDKeys(). Keep both keys stable. The browser only receives the public key after owner login.
 
 Production uses studio/v1.json. Other Vercel environments use a separate preview path. The API reads private storage without CDN caching and uses conditional writes to prevent simultaneous updates from silently overwriting one another. The local tests exercise the shared scheduling rules and local write queue. The hosted storage behavior should also be checked after changes to the store or SDK.
 
 ## Studio workflow
 
-1. In /admin, create the owner password using the private setup code. Save the password in a password manager. Under Hours, verify the weekly schedule and block out holidays or existing appointments. Use Prices and Settings to review services, policies, deposit and contact information.
+1. In /admin, create the owner password using the private setup code. Existing owners use their current password. Pair Google Authenticator via the QR code or manual setup key, verify a six-digit code, and store the backup codes privately. A backup code plus the owner password allows a replacement phone to be paired. The old pairing remains valid until a new phone is verified.
+   Under Hours, select a date and choose Open to set a single day’s hours or Close day to block new appointments. Add and remove individual breaks separately, then save. Usual hours restores the weekday schedule for that date. Existing visits remain booked. Use Prices and Settings to review services, policies, deposit and contact information.
 2. Clients must accept the policies first. Each request reserves the full selected time until canceled. The client can text Aniyah for payment instructions and the exact address. Keep deposits and addresses out of the public menu. A lookup link shows only appointment details and status.
 3. On receipt of the deposit, mark the request confirmed. Review unpaid requests and cancel stale ones manually. Contact clients directly when moving or canceling their time. Client status links reflect the change on reopening. This is a standalone calendar with no Acuity import, automated text messages or payment processing.
-4. To receive new request alerts on an iPhone running iOS 16.4 or newer, visit /admin in Safari, choose Share, Add to Home Screen and Add. Open Nailed from its icon, sign in, tap the bell and enable notifications. A test notification is sent to that device. Signing out removes its subscription.
+4. To receive new request alerts on an iPhone running iOS 16.4 or newer, visit /admin in Safari, choose Share, Add to Home Screen and Add. Open Nailed Admin from its pink N and ADMIN icon, sign in, tap the bell and enable notifications. A test notification is sent to that device. Signing out removes its subscription.
 5. Under Prices, add services or edit their descriptions, categories, prices, time blocks and available upgrades. Hide seasonal services or remove them and save. The client page refreshes when reopened or when it returns to focus. Under Pop-ups, preview an optional welcome message, edit booking notes or turn off all pop-ups. With pop-ups off, the policy review and all booking steps open inline.
 6. Review the client list and upcoming schedule in the dashboard. Client names, notes and phone numbers require an authenticated session. Session cookies expire after 30 days. Keep the private booking store and Vercel access limited to authorized people.
 

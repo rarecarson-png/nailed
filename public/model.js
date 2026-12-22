@@ -22,7 +22,7 @@ export const startConfig = {
     'Book fills 2–3 weeks after your last appointment. Please come alone.',
     'At Winthrop, have a desk or table and two chairs ready. Text your building name and nail inspiration ahead of time.'
   ],
-  hours:[null,[600,1080],[600,1080],[600,1080],[600,1080],[600,1080],null],blocks:[]
+  hours:[null,[600,1080],[600,1080],[600,1080],[600,1080],[600,1080],null],blocks:[],dateHours:{}
 }
 export const duration=n=>[Math.floor(n/60)?Math.floor(n/60)+' hr':'',n%60?n%60+' min':''].filter(Boolean).join(' ')||'0 min'
 export const time=n=>(Math.floor(n/60)%12||12)+':'+String(n%60).padStart(2,'0')+(n<720?' AM':' PM')
@@ -57,9 +57,13 @@ export function quote(c,f){
  return {service:s.name,detail:[useLength(s)&&length.name,useArt(s)&&design.name,f.remove&&'Soak-off'].filter(Boolean).join(' · '),place:f.cat===2?'Winthrop University':'Fort Mill, SC',price,max:price+design.max-design.price,mins,deposit:c.deposit}
 }
 export const collides=(a,b)=>a.date===b.date&&a.start<b.start+b.mins&&b.start<a.start+a.mins
+export function hoursOn(c,date){
+ if(Object.hasOwn(c.dateHours??{},date))return c.dateHours[date]
+ return c.hours[new Date(date+'T12:00:00Z').getUTCDay()]
+}
 export function slots(config,busy,date,mins,now){
  if(!date||date<now.today||date>now.through||!mins)return []
- const range=config.hours[new Date(date+'T12:00:00Z').getUTCDay()]
+ const range=hoursOn(config,date)
  if(!range)return []
  const blocked=[...busy,...config.blocks].filter(x=>x.date===date&&x.status!=='Canceled')
  let times=[]

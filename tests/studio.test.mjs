@@ -118,3 +118,39 @@ test('design notes may be omitted and a private lookup still works',()=>{
  assert.equal(b.notes,'')
  assert.equal(receipt(b).status,'Pending')
 })
+test('one Saturday and Sunday can open independently and allow several blocks',()=>{
+ const db=initial(),c=structuredClone(db.config)
+ const sat='2026-12-26',sun='2026-12-27'
+ assert.deepEqual(slots(c,[],sat,60,now),[])
+ c.dateHours[sat]=[600,1080]
+ c.dateHours[sun]=[660,780]
+ c.blocks=[{date:sat,start:720,mins:60},{date:sat,start:900,mins:60}]
+ db.config=validateConfig(c,db.config,[])
+ assert.deepEqual(slots(db.config,[],sat,120,now),[600,780,960])
+ assert.deepEqual(slots(db.config,[],sat,180,now),[])
+ assert.deepEqual(slots(db.config,[],sun,60,now),[660,690,720])
+ assert.deepEqual(slots(db.config,[],'2027-01-02',60,now),[])
+ const req={...f,date:sat,revision:2,length:0}
+ assert.throws(()=>book(db,{...req,start:630},'local',now))
+ const {b}=book(db,req,'local',now)
+ const closing=structuredClone(db.config)
+ closing.dateHours[sat]=null
+ db.config=validateConfig(closing,db.config,db.bookings)
+ assert.equal(b.status,'Pending')
+ assert.deepEqual(slots(db.config,db.bookings,sat,60,now),[])
+ const reopen=structuredClone(db.config)
+ reopen.dateHours[sat]=[600,1080];reopen.blocks=[]
+ db.config=validateConfig(reopen,db.config,db.bookings)
+ assert.equal(slots(db.config,db.bookings,sat,180,now)[0],720)
+ delete db.config.dateHours[sat]
+ assert.deepEqual(slots(db.config,db.bookings,sat,60,now),[])
+})
+test('invalid custom hours are rejected and closing a Wednesday leaves next week open',()=>{
+ const db=initial()
+ for(const hours of [{'2026-12-26':[840,660]},{'2026-13-11':[600,900]},{'2026-12-26':[600,null]}]){
+  assert.throws(()=>validateConfig({...structuredClone(db.config),dateHours:hours},db.config,[]))
+ }
+ db.config.dateHours[f.date]=null
+ assert.deepEqual(slots(db.config,[],f.date,120,now),[])
+ assert.ok(slots(db.config,[],'2026-12-30',120,now).length)
+})

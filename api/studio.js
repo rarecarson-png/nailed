@@ -1,39 +1,12 @@
 import {read,update} from '../lib/storage.js'
-import {check,hash,token,book,amend,receipt,validateConfig} from '../lib/rules.js'
+import {check,hash,book,amend,receipt,validateConfig} from '../lib/rules.js'
 import {publicData,dateLabel,time} from '../public/model.js'
-import {scrypt,timingSafeEqual} from 'node:crypto'
-import {promisify} from 'node:util'
+import {beginLogin,completeLogin,isAdmin,lifetime,challengeLifetime} from '../lib/auth.js'
 import webpush from 'web-push'
-const derive=promisify(scrypt)
-const cookieName='nailed_session'
-const age=30*86400
 const pushKeys=()=>JSON.parse(process.env.NAILED_VAPID||'{}')
-const isAdmin=(db,s)=>db.sessions.some(x=>x.key===hash(s)&&x.until>Date.now())
 function requireAdmin(db,s){check(isAdmin(db,s),'Please sign in to the studio.',401)}
-function cookie(res,v){
- res.setHeader('Set-Cookie',cookieName+'='+v+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+(v?age:0)+(process.env.VERCEL?'; Secure':''))
-}
-async function authenticate(db,f,ip){
- const now=Date.now()
- db.attempts=Object.fromEntries(Object.entries(db.attempts).filter(([,v])=>v.exp>now))
- const a=db.attempts[ip]??={count:0,exp:now+900000}
- check(a.count<8,'Too many sign-in attempts. Try again in 15 minutes.',429)
- const pass=f.password
- check(typeof pass==='string'&&pass.length<=180&&pass.length>=12,'Use a password of at least 12 characters.')
- if(db.account){
-   const key=await derive(pass,db.account.salt,64)
-   if(!timingSafeEqual(key,Buffer.from(db.account.key,'hex'))){a.count++;return null}
- }else{
-   check(process.env.NAILED_SETUP_HASH,'Owner setup is unavailable.',503)
-   if(typeof f.code!=='string'||hash(f.code.trim())!==process.env.NAILED_SETUP_HASH){a.count++;return null}
-   const salt=token()
-   db.account={salt,key:(await derive(pass,salt,64)).toString('hex')}
- }
- delete db.attempts[ip]
- const session=token()
- db.sessions=db.sessions.filter(x=>x.until>now).slice(-7)
- db.sessions.push({key:hash(session),until:now+age*1000})
- return session
+function cookie(name,value,seconds){
+ return name+'='+value+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+(value?seconds:0)+(process.env.VERCEL?'; Secure':'')
 }
 function subValid(d){
  try{
@@ -73,11 +46,18 @@ export default async function handler(req,res){
    check(req.headers['content-type']?.split(';')[0]==='application/json'&&req.headers['x-nailed']==='1'&&(!req.headers.origin||new URL(req.headers.origin).host===req.headers.host),'Use the studio website.',403)
    const f=req.body
    check(f&&typeof f==='object'&&JSON.stringify(f).length<60000)
-   if(f.action==='login'){
-     const session=await update(db=>authenticate(db,f,ip))
-     check(session,'Check your password or one-time setup code.',401)
-     cookie(res,session)
-     return send({ok:true})
+   if(f.action==='login'||f.action==='verify'){
+     const first=f.action==='login'
+     const proof=(req.headers.cookie||'').match(/(?:^|;\s*)nailed_proof=([a-zA-Z0-9_-]+)/)?.[1]||''
+     const result=await update(db=>first?beginLogin(db,f,ip):completeLogin(db,proof,f))
+     check(result,first?'Check your password or one-time setup code.':f.recovery?'Check your unused backup code.':'Use a fresh six-digit code from Google Authenticator.',first?401:422)
+     const {session,challenge,...payload}=result
+     if(challenge){
+       res.setHeader('Set-Cookie',cookie('nailed_proof',challenge,challengeLifetime))
+       return send({next:'verify',...payload})
+     }
+     res.setHeader('Set-Cookie',[cookie('nailed_session',session,lifetime),cookie('nailed_proof','',0)])
+     return send({ok:true,...payload})
    }
    if(f.action==='book'){
      const {b,secret,devices}=await update(db=>book(db,f,ip))
@@ -118,7 +98,7 @@ export default async function handler(req,res){
        default:check(false,'Unknown action.')
      }
    })
-   if(f.action==='logout')cookie(res,'')
+   if(f.action==='logout')res.setHeader('Set-Cookie',[cookie('nailed_session','',0),cookie('nailed_proof','',0)])
    send({ok:true})
  }catch(e){
    if(!e.status)console.error('Studio error',e.name,e.code||'')

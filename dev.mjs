@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto'
 import webpush from 'web-push'
 import './build.mjs'
 process.env.NAILED_DEV='1'
+process.env.NAILED_MFA_KEY=createHash('sha256').update('dev only:'+(process.env.SETUP||'local-setup')).digest('base64url')
 process.env.NAILED_SETUP_HASH=createHash('sha256').update(process.env.SETUP||'local-setup').digest('hex')
 process.env.NAILED_VAPID=JSON.stringify(webpush.generateVAPIDKeys())
 const studio=(await import('./api/studio.js')).default
