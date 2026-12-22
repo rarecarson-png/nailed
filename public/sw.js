@@ -2,7 +2,7 @@ self.addEventListener('install',()=>self.skipWaiting())
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()))
 self.addEventListener('push',e=>{
  const d=e.data?.json()||{}
- e.waitUntil(self.registration.showNotification('Nailed !',{body:d.body||'Your schedule has changed.',icon:d.client?'/icon-192.png':'/admin-icon-192.png',tag:d.tag,data:{client:!!d.client,booking:!!d.booking}}))
+ e.waitUntil(self.registration.showNotification('Nailed !',{body:d.body||'Your schedule has changed.',icon:d.client?'/icon-192.png':'/admin-icon-192.png',tag:d.tag,data:{client:!!d.client,booking:!!d.booking,visitId:d.visitId}}))
 })
 self.addEventListener('notificationclick',e=>{
  e.notification.close()
@@ -14,9 +14,10 @@ self.addEventListener('notificationclick',e=>{
    }
    return self.clients.openWindow('/#appointments')
   }
+  const visitId=e.notification.data?.visitId
   for(const client of await self.clients.matchAll({type:'window',includeUncontrolled:true})){
-   if(new URL(client.url).pathname==='/admin'){await client.focus();client.postMessage('schedule');return}
+   if(new URL(client.url).pathname==='/admin'){await client.focus();client.postMessage({type:'schedule',visitId});return}
   }
-  await self.clients.openWindow('/admin')
+  await self.clients.openWindow('/admin'+(visitId?'#visit='+encodeURIComponent(visitId):''))
  })())
 })

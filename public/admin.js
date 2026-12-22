@@ -12,6 +12,8 @@ $('#logout').innerHTML=icon('log-out')
 const tabs=['Schedule','Clients','Prices','Hours','Settings','Pop-ups','Notifications'],icons=['calendar-days','users','gem','clock','settings','message-circle','bell']
 const panel=$('#panel')
 let state,c,tab=0,date,month,mode='Upcoming',draft,dirty=false
+let requestedVisit=location.hash.match(/^#visit=([a-f0-9-]{36})$/i)?.[1]
+if(requestedVisit)history.replaceState(null,'',location.pathname+location.search)
 const alerts=notifications({admin:true,signedIn:()=>!!state,key:()=>state?.vapid})
 function signin(setup){
  clearRecent()
@@ -93,6 +95,12 @@ async function load(silent=false){
  $('#alerts').classList.remove('hide')
  $('#logout').classList.remove('hide')
  render()
+ if(requestedVisit){
+   const id=requestedVisit
+   requestedVisit=null
+   if(state.bookings.some(b=>b.id===id&&!b.archived))return visit(id)
+   toast('This visit is no longer on your schedule.')
+ }
  if(!silent&&standalone()&&window.Notification?.permission==='default'&&state.vapid&&!modal.open){
   try{
    if(!localStorage.getItem('nailed.admin.alertPrompt')){
@@ -347,7 +355,7 @@ function settings(keep=false){
    <div class="box"><h3>Booking messages</h3><p>These optional notes appear alongside the deposit and address instructions.</p>${input('Before clients choose a service','announcements.bookingNote','area')}${input('After a request is submitted','announcements.afterNote','area')}</div>`
  }else{
    body=`<h2>Studio settings</h2>
-   <div class="box alert-settings"><h3>Booking notifications</h3><p>New booking alerts include the client’s name, service, date and time. Names may appear on your lock screen.</p>
+   <div class="box alert-settings"><h3>Booking notifications</h3><p>Get new booking requests and two reminders for each pending or confirmed visit. The first comes at the appointment time the day before. The second comes one hour before the visit. All times are Eastern. Client names may appear on your lock screen.</p>
    ${alerts.button()}${standalone()?'':'<button type="button" class="line-link" data-alerts>'+icon('smartphone')+' Add to Home Screen</button>'}</div>
    <div class="box"><h3>Booking details</h3>${input('Contact number (10 digits)','phone','tel','pattern="[0-9]{10}"')}${input('Non-refundable deposit ($)','deposit')}</div><div class="box"><h3>Policies</h3>${['Cancellations','Late arrivals','Nail prep','Fills & guests','Campus preparation'].map((label,i)=>input(label,'policies.'+i,'area')).join('')}</div>`
  }
@@ -432,7 +440,14 @@ function sync(){
    update()
  }).catch(()=>{})
 }
-navigator.serviceWorker?.addEventListener('message',()=>{if(!dirty&&!modal.open){tab=0;mode='Upcoming';sync()}})
+navigator.serviceWorker?.addEventListener('message',({data})=>{
+ if(data!=='schedule'&&data?.type!=='schedule')return
+ if(dirty||modal.open){toast('Finish your edits to return to the schedule.');return}
+ requestedVisit=data?.visitId
+ if(!state)return
+ tab=0;mode='Upcoming'
+ load().catch(()=>toast('Couldn’t refresh your schedule. Try again.'))
+})
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 document.addEventListener('visibilitychange',sync)
 setInterval(sync,45000)

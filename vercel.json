@@ -2,6 +2,14 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "crons": [{"path":"/api/reminders","schedule":"0 15 * * *"}],
+  "schedules": {
+    "plan-admin-alerts": {"schedule":"*/30 * * * *","topic":"nailed-admin-alerts"}
+  },
+  "functions": {
+    "api/booking-alerts.js": {
+      "experimentalTriggers": [{"type":"queue/v2beta","topic":"nailed-admin-alerts"}]
+    }
+  },
   "redirects": [
     {"source": "/", "has": [{"type": "host", "value": "nailedbyniyahh-admin.vercel.app"}], "destination": "/admin", "permanent": false}
   ],

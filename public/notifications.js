@@ -22,7 +22,7 @@ function steps(admin){
 
 export function notifications({admin=false,signedIn,key,memberEnabled,preferences,setPreferences,changed,guestButtons=''}){
  const name=admin?'Nailed Admin':'Nailed'
- const description=admin?'Get an alert when a client requests an appointment.':'Get promotions and messages from Aniyah, appointment reminders and weekly fill-in reminders.'
+ const description=admin?'Get new booking requests and two reminders for each visit, one the day before and one an hour before.':'Get promotions and messages from Aniyah, appointment reminders and weekly fill-in reminders.'
  let subscription,busy=false
  const on=()=>!!subscription&&permission()==='granted'&&(admin||!!memberEnabled())
  const label=()=>!on()?allowLabel(admin):admin?'Manage notifications':'Manage notifications · Promotions '+(preferences()?.offers?'on':'off')
@@ -51,7 +51,7 @@ export function notifications({admin=false,signedIn,key,memberEnabled,preference
   }else if(!account){
     content+=`<p>Sign in or join for promotions, messages from Aniyah and appointment reminders.</p>${guestButtons}`
   }else if(on()){
-    if(admin)content+=`<p>Booking alerts are on for this device.</p><button type="button" class="primary" data-push>${icon('bell')} Send test notification</button>`
+    if(admin)content+=`<p>Booking alerts are on for this device. You’ll get new requests and reminders the day before and one hour before each visit.</p><button type="button" class="primary" data-push>${icon('bell')} Send test notification</button>`
     else{
      const prefs=preferences()||{}
      content+=`<p>You’ll get a reminder the day before each confirmed appointment. You can change your other alerts here.</p>

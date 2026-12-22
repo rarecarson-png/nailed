@@ -1,5 +1,6 @@
 import {stamp,preferences,authenticate,memberFor,memberLifetime,requireMember,profile,rosterMember,issueReset,cancelReset,linkVisit,provisionClient,revokeInvitation,attachMember,rewardUpdates,subscribeClient,logoutMember} from '../lib/members.js'
 import {read,update} from '../lib/storage.js'
+import {planAfterSave} from '../lib/admin-reminders.js'
 import {check,hash,book,amend,archiveVisit,scheduleClient,receipt,validateConfig} from '../lib/rules.js'
 import {publicData,pushTitle} from '../public/model.js'
 import {beginLogin,completeLogin,verifyResetCode,isAdmin,lifetime,challengeLifetime} from '../lib/auth.js'
@@ -84,7 +85,7 @@ export default async function handler(req,res){
        attachMember(db,result.b,f,client)
        return result
      })
-     if(devices.length)await notify(devices,bookingAlert(b)).catch(()=>{})
+     if(devices.length)await Promise.all([notify(devices,bookingAlert(b)).catch(()=>{}),planAfterSave([b])])
      return send({receipt:receipt(b),secret},201)
    }
    if(f.action==='lookup'){
@@ -136,7 +137,7 @@ export default async function handler(req,res){
        return provisionClient(db,f)
      }))
    }
-   await update(db=>{
+   const reminders=await update(db=>{
      requireAdmin(db,s)
      switch(f.action){
        case 'logout':
@@ -157,20 +158,26 @@ export default async function handler(req,res){
        }
        case 'amend':{
          const previous=db.bookings.find(x=>x.id===f.id)?.status
-         return rewardUpdates(db,amend(db,f),previous)
+         const visit=amend(db,f)
+         rewardUpdates(db,visit,previous)
+         return db.devices.length?[visit]:[]
        }
-       case 'manual':book(db,f,ip,undefined,true);break
+       case 'manual':{
+         const {b,devices}=book(db,f,ip,undefined,true)
+         return devices.length?[b]:[]
+       }
        case 'subscribe':{
          const d=f.subscription
          check(subValid(d)&&pushKeys().privateKey,'Unable to register this device.')
          db.devices=db.devices.filter(x=>x.endpoint!==d.endpoint).slice(-7)
          db.devices.push({endpoint:d.endpoint,keys:{p256dh:d.keys.p256dh,auth:d.keys.auth}})
-         break
+         return db.bookings
        }
        case 'unsubscribe':db.devices=db.devices.filter(x=>x.endpoint!==f.endpoint);break
        default:check(false,'Unknown action.')
      }
    })
+   if(['manual','amend','subscribe'].includes(f.action))await planAfterSave(reminders)
    if(f.action==='logout')res.setHeader('Set-Cookie',[cookie('nailed_session','',0),cookie('nailed_proof','',0)])
    send({ok:true})
  }catch(e){

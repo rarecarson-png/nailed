@@ -26,7 +26,8 @@ export function notificationsPage(panel,state,load){
  <span>Sent the morning before each confirmed appointment linked to a client account.</span>
  <p><b>Fill-ins</b> · ${countLabel(weekly)} subscribed</p>
  <span>Every Sunday morning, clients get a reminder to book a fill if it’s been 2–3 weeks.</span>
- <p class="hint">All times are Eastern. Your own booking alerts are in Settings.</p>
+ <p><b>Your booking alerts</b></p>
+ <span>New requests, plus reminders the day before and one hour before each visit. All times are Eastern.</span>
  <button class="line-link" data-tab="4">Booking alerts ${icon('arrow-right')}</button>
  </div></div>
  <div class="box message-history"><h3>Recent messages</h3>${history.map(h=>`<article><b>${esc(h.title)}</b><p>${esc(h.body)}</p><small>${sentAt(h.at)} · ${countLabel(h.clients)} · ${h.accepted==null?'Submitted':h.accepted+' of '+h.devices+' devices accepted'}</small></article>`).join('')||'<p>Your custom notifications will appear here.</p>'}</div></div>`
