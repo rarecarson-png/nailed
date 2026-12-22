@@ -1,5 +1,5 @@
 import {notifications,standalone} from './notifications.js'
-import {clients,contact,notes,listItem} from './clients.js'
+import {clients,contact,notes,listItem,clearRecent} from './clients.js'
 import {notificationsPage} from './send.js'
 import {availability} from './availability.js'
 import {rangeLabel} from './hours.js'
@@ -14,6 +14,7 @@ const panel=$('#panel')
 let state,c,tab=0,date,month,mode='Upcoming',draft,dirty=false
 const alerts=notifications({admin:true,signedIn:()=>!!state,key:()=>state?.vapid})
 function signin(setup){
+ clearRecent()
  $('#tabs').innerHTML=''
  $('#alerts').classList.add('hide')
  $('#logout').classList.add('hide')
@@ -376,6 +377,7 @@ $('#alerts').onclick=()=>alerts.open()
 $('#logout').onclick=async()=>{
  if(!canLeave())return
  dirty=false
+ clearRecent()
  const sub=alerts.getSubscription()
  try{await api({action:'logout',endpoint:sub?.endpoint});await sub?.unsubscribe().catch(()=>{});location.replace('/admin')}catch(e){toast(e.message)}
 }

@@ -47,15 +47,21 @@ Admin can turn off the client signup prompt under Pop-ups. Clients can reopen Ho
 
 ## Managing clients and appointments
 
-Use Clients → Create account, or open a guest in Clients. Verify their phone number and select only their own visits to link. Share the generated temporary password privately. It appears once and expires after 24 hours. The client signs in and chooses a new password of at least eight characters. Under Studio-created, pending passwords can be replaced or revoked until activation. The directory shows contact details and setup status. It never displays saved passwords.
+Use Clients → Create account, or open a guest in Clients. Verify their phone number and select only their own visits to link. Share the generated temporary password privately. The invitation expires after 24 hours. The client signs in and chooses a new password of at least eight characters. Under Studio-created, pending passwords can be replaced or revoked until activation. The directory shows contact details and setup status. It never displays saved passwords.
 
 Schedule includes call and text links, booking notes and deposit status. For a new manual or guest visit with a matching member number, open the appointment and confirm the account link once you have verified the client. Only linked appointments are visible on that account. Removing a pending or confirmed visit cancels it, frees the time and retains the payment record in Clients. Restoring the record leaves it canceled until you reopen it. Removing a name from the schedule’s client list only hides the name. Restore it under Clients or book another visit.
+
+## Client calendar
+
+Availability at /#availability is public. Pick a service or leave All services selected to see every start time that can fit at least one service. A time selection carries through the policy review and is checked again with the complete service duration. Only submitting a valid request reserves the time.
+
+My appointments at /#appointments requires a client account and shows the next active visit first, followed by later visits and history. Clients can text Aniyah about the deposit or request a change. Aniyah confirms any change on the schedule. Admin alerts for new client requests include the booking name, date, time and service.
 
 ## Login help
 
 Clients can tap Contact Aniyah on the sign-in and recovery screens. The link opens a text draft addressed to the studio without including credentials.
 
-If someone has lost both their password and their recovery key, verify their identity first. In Clients, open the account and choose Create temporary password. Enter a fresh Google Authenticator code, then copy the sign-in instructions and share them privately with the number on file. The temporary password appears once and expires after 15 minutes. You can cancel it or replace it from the same profile. No messages are sent automatically.
+If someone has lost both their password and their recovery key, verify their identity first. In Clients, open the account and choose Create temporary password. Enter a fresh Google Authenticator code, then copy the sign-in instructions and share them privately with the number on file. A temporary password for an existing client expires after 15 minutes. For either kind of temporary password, the client’s profile offers View temporary password in the issuing tab for up to 15 minutes. Reloading, signing out or closing the tab clears the local copy. The studio checks the current account status before displaying it again. You can cancel it or replace it from the same profile. No messages are sent automatically.
 
 The client uses the temporary password on the usual sign-in form, then chooses a new password before accessing their account. Completing the reset creates a new recovery key, ends other sessions and clears old device registrations. Signing in with the usual password or using the original recovery key cancels any pending temporary password. Existing clients’ personal passwords cannot be displayed.
 

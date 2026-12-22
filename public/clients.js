@@ -29,6 +29,26 @@ function roster(state){
  }
  return [...people.values()].sort((a,b)=>a.name.localeCompare(b.name))
 }
+// Only passwords just issued in this tab can be repeated. Never persist them.
+const recent=new Map()
+export function clearRecent(){
+ recent.clear()
+ if($('#tempPassword')){modal.close();modal.replaceChildren()}
+}
+window.addEventListener('pagehide',clearRecent)
+function remember(result,reset=false){
+ const {phone,id,until}=result
+ const expires=Math.min(until,Date.now()+900000)
+ recent.set(phone,{result,reset,expires})
+ setTimeout(()=>{if(recent.get(phone)?.result.id===id)recent.delete(phone)},Math.max(0,expires-Date.now()))
+}
+function repeatable(m){
+ if(!m)return false
+ const entry=recent.get(m.phone)
+ if(!entry)return false
+ const info=entry.reset?m.passwordReset:m.invitation
+ return info?.id===entry.result.id&&info.until>Date.now()&&entry.expires>Date.now()
+}
 let searchText='',filter='All'
 export function clients(panel,state,home,load){
  const people=roster(state),hidden=p=>!!state.hiddenClients?.[p.phone]
@@ -91,10 +111,29 @@ export function clients(panel,state,home,load){
   const {member:m,phone}=p
   show(`<div class="eyebrow">${status(m)}</div><h2>${esc(p.name)}</h2>${contact(phone)}
    <div class="summary">${filled(state.cards?.[phone]||0)} / 6 stars${m?` · ${m.coupons.length} coupons · ${m.referrals} referrals<br>${m.invitation?'Temporary password expires':'Referral code'} · ${m.invitation?stampDate(m.invitation.until)+' ET':esc(m.code)}<br>${m.studioCreated?'Created by studio':'Joined'} · ${stampDate(m.joined)} ET${m.activated?'<br>Activated · '+stampDate(m.activated)+' ET':''}`:''}</div>
+   ${repeatable(m)?'<button class="primary" id="viewTemporary">View temporary password</button>':''}
    ${!m||m.invitation?`<button class="primary" id="setupClient">${m?'Replace temporary password':'Create account'}</button>`:''}
    ${m?.invitation?'<button class="secondary" id="revokeInvite">Cancel invitation</button>':''}
    ${m&&!m.invitation?passwordControls(m):''}
    <h3>Appointments</h3>${p.visits.map(b=>listItem(b)+notes(b)).join('')||'<p>No appointments yet.</p>'}`)
+  if($('#viewTemporary'))$('#viewTemporary').onclick=async e=>{
+   const button=e.currentTarget
+   button.disabled=true
+   try{
+    const fresh=await api(null,true)
+    const client=fresh.auth&&fresh.members.find(x=>x.phone===phone)
+    if(!modal.open||!button.isConnected)return
+    if(!repeatable(client)){
+     recent.delete(phone)
+     modal.close()
+     toast('That temporary password is no longer available.')
+     await load()
+     return
+    }
+    const entry=recent.get(phone)
+    showPassword(entry.result,entry.reset)
+   }catch{button.disabled=false;toast('Couldn’t verify this password. Please try again.')}
+  }
   if($('#setupClient'))$('#setupClient').onclick=()=>setup(p)
   if($('#issueReset'))$('#issueReset').onclick=()=>resetPassword(p)
   if($('#cancelReset'))$('#cancelReset').onclick=e=>{
@@ -117,7 +156,7 @@ export function clients(panel,state,home,load){
   show(`<button class="back" id="backToClient">${icon('arrow-left')} Back to client</button>
    <h2>Temporary password</h2>
    <div class="summary"><strong>${esc(m.name)}</strong><br>${formatted(m.phone)}</div>
-   <p>Verify the client’s identity first. Share the password only with the number above. It will appear once and expire in 15 minutes.</p>
+   <p>Verify the client’s identity first. Share the password only with the number above. It expires in 15 minutes.</p>
    ${reset?.until>Date.now()?'<p>This replaces their previous temporary password.</p>':''}
    <form id="resetClient">
    <label>Google Authenticator code<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6 digits" required></label>
@@ -131,6 +170,7 @@ export function clients(panel,state,home,load){
    try{
     const result=await api({action:'issueReset',phone:m.phone,code:m.code,resetId:reset?.id??null,otp:form.elements.otp.value})
     form.reset()
+    remember(result,true)
     if(modal.open&&form.isConnected)showPassword(result,true)
     await load().catch(()=>toast('Refresh Clients to update password status.'))
    }catch(err){
@@ -157,6 +197,7 @@ export function clients(panel,state,home,load){
     try{
       const selected=data.getAll('link').map(i=>({id:visits[i].id,version:visits[i].version}))
       const account=await api({action:'provisionClient',name:data.get('name'),phone:data.get('phone'),invitationId:invitation?.id,visits:selected})
+      remember(account)
       if(modal.open&&form.isConnected)showPassword(account)
       searchText='';filter='Studio-created'
       await load().catch(()=>toast('Account created. Refresh Clients to see it.'))
@@ -169,17 +210,18 @@ function showPassword(result,reset=false){
  const {password,phone,name,until}=result
  const intro=reset?'Here’s the temporary password you requested for Nailed.':'Your Nailed account is ready.'
  const instructions=intro+' Sign in at https://nailedbyniyahh.vercel.app/#signin with '+formatted(phone)+' and the temporary password '+password+'. Choose your own password before '+stampDate(until)+' ET.'
- show(`<div class="eyebrow">Private · Shown once</div><h2>Temporary password</h2>
+ show(`<div class="eyebrow">Private · This tab only</div><h2>Temporary password</h2>
    <p>${esc(name)} · ${formatted(phone)}</p><code id="tempPassword">${esc(password)}</code>
    <p>Expires ${stampDate(until)} ET. Verify the number, then share privately. Nothing has been sent.</p>
+   <p>You can view it again from this client’s profile for up to 15 minutes. Keep this tab open without reloading.</p>
    ${reset?'<p>The client must choose a new password before accessing their account. Signing in with their usual password cancels this reset.</p>':''}
    <button class="primary" id="copyLogin">${icon('copy')} Copy sign-in details</button>
    <a class="secondary" href="sms:+1${phone}">${icon('message-circle')} Open Messages</a>
    <button type="button" class="secondary" data-close>Done</button>`)
  const secret=$('#tempPassword')
  const timer=setTimeout(()=>{
-  if(modal.open&&secret.isConnected){modal.close();toast('Temporary password expired')}
- },Math.max(0,until-Date.now()))
+  if(modal.open&&secret.isConnected){modal.close();toast('Temporary password hidden')}
+ },Math.max(0,recent.get(phone).expires-Date.now()))
  modal.addEventListener('close',()=>{
   clearTimeout(timer)
   if(!modal.open&&secret.isConnected)modal.replaceChildren()

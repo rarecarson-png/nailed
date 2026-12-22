@@ -1,9 +1,9 @@
 import {stamp,preferences,authenticate,memberFor,memberLifetime,requireMember,profile,rosterMember,issueReset,cancelReset,linkVisit,provisionClient,revokeInvitation,attachMember,rewardUpdates,subscribeClient,logoutMember} from '../lib/members.js'
 import {read,update} from '../lib/storage.js'
 import {check,hash,book,amend,archiveVisit,scheduleClient,receipt,validateConfig} from '../lib/rules.js'
-import {publicData,dateLabel,time} from '../public/model.js'
+import {publicData} from '../public/model.js'
 import {beginLogin,completeLogin,verifyResetCode,isAdmin,lifetime,challengeLifetime} from '../lib/auth.js'
-import {notify,pushKeys,pushSummary,reserveCampaign,deliver} from '../lib/push.js'
+import {notify,bookingAlert,pushKeys,pushSummary,reserveCampaign,deliver} from '../lib/push.js'
 function requireAdmin(db,s){check(isAdmin(db,s),'Please sign in to the studio.',401)}
 function cookie(name,value,seconds){
  return name+'='+value+'; Path=/; HttpOnly; SameSite=Strict; Max-Age='+(value?seconds:0)+(process.env.VERCEL?'; Secure':'')
@@ -80,7 +80,7 @@ export default async function handler(req,res){
        attachMember(db,result.b,f,client)
        return result
      })
-     if(devices.length)await notify(devices,{title:'New appointment request',body:dateLabel(b.date)+' at '+time(b.start)+' · '+b.service,tag:b.id}).catch(()=>{})
+     if(devices.length)await notify(devices,bookingAlert(b)).catch(()=>{})
      return send({receipt:receipt(b),secret},201)
    }
    if(f.action==='lookup'){

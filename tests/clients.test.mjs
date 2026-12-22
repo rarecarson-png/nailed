@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto'
 import {initial} from '../lib/storage.js'
 import {issueReset,cancelReset,authenticate,memberFor,profile,rosterMember,provisionClient,revokeInvitation,linkVisit,rewardUpdates,stamp} from '../lib/members.js'
 import {archiveVisit,scheduleClient,amend} from '../lib/rules.js'
-import {pushSummary,deliver,reserveCampaign,reserveReminders} from '../lib/push.js'
+import {bookingAlert,pushSummary,deliver,reserveCampaign,reserveReminders} from '../lib/push.js'
 import reminders from '../api/reminders.js'
 
 const phone='2025550148',name='Guest Example',now=Date.parse('2026-12-27T15:00:00Z')
@@ -187,4 +187,16 @@ test('Temporary reset passwords expire, can be replaced or canceled, and never l
  const recovered=await authenticate(db,{phone,key:original.recovery,password:'other password',action:'recoverClient'},'test',now)
  assert.ok(recovered.recovery)
  assert.equal(await login(fourth.password),null)
+})
+
+test('Only the admin booking alert includes the submitted name with date, service and Eastern time',()=>{
+ const visitInfo=visit({service:'Gel manicure',name:'Jamie   Example'})
+ const alert=bookingAlert(visitInfo)
+ assert.match(alert.title,/Jamie Example/)
+ assert.match(alert.body,/Dec 28, 2026 at 10:00 AM ET · Gel manicure/)
+ assert.doesNotMatch(JSON.stringify(alert),/2025550148|Private/)
+ const db=clients()
+ db.bookings=[{...visitInfo,memberId:2}]
+ const reminders=reserveReminders(db,new Date(now))
+ assert.doesNotMatch(JSON.stringify(reminders),/Jamie|Private/)
 })

@@ -75,6 +75,25 @@ export function slots(config,busy,date,mins,now){
  }
  return times
 }
+export function startBlocks({config,busy,now},date,mins){
+ const hours=date&&hoursOn(config,date)
+ if(!hours||date<now.today||date>now.through)return []
+ const open=new Set(config.open?slots(config,busy,date,mins,now):[])
+ const list=[]
+ for(let t=hours[0];t<hours[1];t+=30)list.push({start:t,open:open.has(t)})
+ return list
+}
+export function splitVisits(appointments,now=clock()){
+ const upcoming=[],previous=[]
+ for(const b of appointments){
+  const active=['Pending','Confirmed'].includes(b.status)
+  const future=b.date>now.today||b.date===now.today&&b.start+b.mins>now.minutes
+  if(active&&future)upcoming.push(b)
+  else previous.push(b)
+ }
+ const byStart=(a,b)=>a.date.localeCompare(b.date)||a.start-b.start
+ return {upcoming:upcoming.sort(byStart),previous:previous.sort(byStart).reverse()}
+}
 export function publicData(db){
  const now=clock()
  return {now,config:db.config,busy:db.bookings.filter(b=>b.status!=='Canceled'&&b.date>=now.today).map(({date,start,mins})=>({date,start,mins}))}

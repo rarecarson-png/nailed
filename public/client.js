@@ -1,5 +1,6 @@
 import {loyaltyCard,memberInit,memberLoad,bookingMember,couponOptions,updatePrompt} from './member.js'
 import {discount} from './rewards.js'
+import {blocks,visitTabs} from './appointments.js'
 import {useLength,useArt,useRemoval,categories,options,quote,slots,duration,time,dateLabel,money,formatted,plusDay,startConfig} from './model.js'
 import {announcement,$,show,modal,esc,api,icon,toast,logo,sms,policies,calendar,summary,monthOf,moveMonth,instagram} from './ui.js'
 $('#logo').innerHTML=logo
@@ -69,7 +70,8 @@ window.addEventListener('scroll',()=>{
 let c=startConfig,live,f={},step=0,month='',sending=false,pre=null,revision,ready=false
 const low=i=>Math.min(...options(c,i).filter(s=>s.id!=='fill'||!options(c,i).some(t=>t.id!=='fill')).map(x=>x.price))+(i===2?c.travel.price:0)
 const cats=()=>categories.map((_,i)=>i).filter(i=>options(c,i).length)
-let menuCat=0,chosen=null
+let menuCat=0,chosen=null,preferred=null,openingNote=''
+const hub=visitTabs({read:()=>live,refresh,start})
 function menu(){
  if(!cats().includes(menuCat))menuCat=cats()[0]
  document.querySelectorAll('[data-menu]').forEach(x=>x.setAttribute('aria-pressed',String(+x.dataset.menu===menuCat)))
@@ -96,7 +98,7 @@ function welcome(){
  modal.classList.remove('inline-flow')
  show(announcement(a))
 }
-modal.addEventListener('close',()=>{configureDialogs();step=0})
+modal.addEventListener('close',()=>{configureDialogs();step=0;hub.render()})
 function home(){
  $('#cards').innerHTML=cats().map(i=>`<button class="card" data-menu="${i}">${icon('arrow-up-right')}<b>${categories[i]}</b><span>${i===0&&options(c,i).some(s=>s.id!=='fill')?'Full sets from':'From'} ${money(low(i))}${i===2?' · Winthrop':''}</span></button>`).join('')
  menu();configureDialogs()
@@ -112,11 +114,12 @@ async function refresh(){
  c=live.config
  ready=true
  if(changed){home();updatePrompt(c)}
+ if(!modal.open&&hub.route()==='availability')hub.render()
 }
 const msgLink=()=>`<a class="secondary" href="${sms(c.phone)}">${icon('message-circle')} Text Aniyah · ${formatted(c.phone)}</a>`
-async function start(cat,pick){
+async function start(cat,pick,opening=null){
  if(sending)return
- pre=cat;chosen=pick||null
+ pre=cat;chosen=pick||null;preferred=opening;openingNote=''
  f={cat,design:0,length:0,remove:false}
  step=1
  if(!ready)$('#notice').textContent='Loading current availability…'
@@ -137,6 +140,17 @@ const back=()=>`<button class="back" data-back>${icon('arrow-left')} Back</butto
 const q=()=>discount(quote(c,f),f.member&&bookingMember()?.coupons.find(x=>x.id===f.coupon),f.cat===2?c.travel.price:0)
 const available=d=>slots(c,live.busy,d,q().mins,live.now)
 function selectFirst(){
+ openingNote=''
+ if(preferred){
+   const {date,start}=preferred
+   const options=available(date)
+   if(options.includes(start)){
+     f.date=date;f.start=start;month=monthOf(date)
+     return
+   }
+   openingNote='Your selected time doesn’t fit this set or is no longer open. Choose a different start time.'
+   if(options.length){f.date=date;month=monthOf(date);f.start=null;return}
+ }
  let d=live.now.today
  while(d<=live.now.through&&!available(d).length)d=plusDay(d,1)
  f.date=d<=live.now.through?d:null
@@ -147,7 +161,7 @@ function draw(n=step){
  step=n
  let html=n===1?'':back()
  if(n===1){
- html+=`<div class="eyebrow">Before you book</div><h2>Booking policies</h2>${c.announcements.bookingNote?`<p class="copy banner">${esc(c.announcements.bookingNote)}</p>`:''}${policies(c)}<div class="forward"><label class="check"><input type="checkbox" id="accept" ${f.accepted?'checked':''}>I’ve read and agree to the booking policies.</label>${next(chosen?'Customize my set':'Choose my service')}</div>`
+ html+=`<div class="eyebrow">Before you book</div><h2>Booking policies</h2>${preferred?`<div class="summary"><strong>${dateLabel(preferred.date)} · ${time(preferred.start)} ET</strong><br>We’ll check that your full service fits before you book.</div>`:''}${c.announcements.bookingNote?`<p class="copy banner">${esc(c.announcements.bookingNote)}</p>`:''}${policies(c)}<div class="forward"><label class="check"><input type="checkbox" id="accept" ${f.accepted?'checked':''}>I’ve read and agree to the booking policies.</label>${next(chosen?'Customize my set':'Choose my service')}</div>`
  }else if(n===2){
  html+='<h2>Choose a service</h2>'+cats().map(i=>`<button class="choice" data-cat="${i}"><span><b>${categories[i]}</b><small>${i===0&&options(c,i).some(s=>s.id!=='fill')?'Full sets from':'From'} ${money(low(i))}</small></span>${icon('chevron-right')}</button>`).join('')
  }else if(n===3){
@@ -160,11 +174,11 @@ function draw(n=step){
  if(useArt(s))html+='<div class="label">Nail art</div>'+c.designs.map((t,i)=>`<button class="choice" data-design="${i}" aria-pressed="${f.design===i}"><b>${i?'Tier '+i+' · ':''}${esc(t.name)}</b><span style="margin-left:auto">${i?'+'+money(t.price,t.max):'Included'}${i?'<small>+'+duration(t.mins)+'</small>':''}</span></button>`).join('')
  if(useRemoval(s)&&c.removal.active)html+=`<label class="check"><input id="remove" type="checkbox" ${f.remove?'checked':''}>Add soak-off of Aniyah’s work (+${money(c.removal.price)} · ${duration(c.removal.mins)})</label>`
  if(f.member)html+=couponOptions(f.coupon)
- html+=`<div id="estimate">${summary(q())}</div><p>Send your inspiration to Aniyah for an exact quote.</p><div class="forward">${next('Choose date & time')}</div>`
+ html+=`<div id="estimate">${summary(q())}</div><p>Send your inspiration to Aniyah for an exact quote.</p><div class="forward">${next(preferred?'Review date & time':'Choose date & time')}</div>`
  }else if(n===5){
- html+=`<h2>Date & time</h2><p>${duration(q().mins)} · Eastern time · ${money(q().price,q().max)}</p>${calendar(month,f.date,d=>available(d).length,live.now)}`
+ html+=`<h2>Date & time</h2><p>${duration(q().mins)} · Eastern time · ${money(q().price,q().max)}</p>${openingNote?`<p class="summary" role="status">${openingNote}</p>`:''}${calendar(month,f.date,d=>available(d).length,live.now)}`
  if(f.date){
- html+=`<b class="label">${dateLabel(f.date)} · Start time</b><div class="slots">${available(f.date).map(t=>`<button class="slot" aria-pressed="${t===f.start}" data-time="${t}">${time(t)}</button>`).join('')}</div><div class="forward">${next('Your details')}</div>`
+ html+=`<b class="label">${dateLabel(f.date)} · Start time</b>${blocks(live,f.date,q().mins,f.start)}<div class="forward">${next(f.start==null?'Your details':time(f.start)+' · Your details')}</div>`
  }else html+='<p>No date selected. Choose an open day or try a different month.</p>'+msgLink()
  }else if(n===6){
  html+=`<h2>Your details</h2>${summary({...q(),date:f.date,start:f.start})}<form id="clientForm">${f.member?'':'<p class="booking-join">Guest booking is welcome. Sign up for stars and referral discounts. <span class="booking-actions"><button type="button" class="line-link" data-join-booking="join">Join now</button><button type="button" class="line-link" data-join-booking="clientLogin">Sign in</button></span></p>'}<label>Full name<input required name="name" autocomplete="name" minlength="2" maxlength="70" value="${esc(f.name)}"></label><label>Mobile number<input required type="tel" name="phone" ${f.member?'readonly':''} autocomplete="tel" placeholder="(555) 555-0123" maxlength="20" value="${esc(f.phone)}"></label><label>Design notes (optional)<textarea name="notes" rows="2" maxlength="500" placeholder="Shape, colors or inspiration">${esc(f.notes)}</textarea></label><input class="hide" name="company" tabindex="-1" autocomplete="off"><div class="deposit"><strong>Deposit due · ${money(c.deposit)}</strong><p>Use Zelle or Apple Pay at ${formatted(c.phone)}. Text Aniyah for the deposit and address. This is a request until she confirms it.</p></div><p class="error" role="alert"></p><button type="submit" class="primary">Request appointment ${icon('arrow-right')}</button></form>`
@@ -189,7 +203,7 @@ function receipt(b,secret){
  const pending=b.status==='Pending'
  const msg=`Hi Aniyah! My ${b.service} request is for ${dateLabel(b.date)} at ${time(b.start)} (ref ${b.id.slice(0,8)}). ${pending?'Can you send me the '+money(b.deposit)+' deposit instructions and confirm the address?':'I have a question about my booking.'}`
  const url=location.origin+'/#visit='+secret
- show(`<div class="eyebrow">${pending?'Pending deposit':b.status} · ${b.id.slice(0,8)}</div><h2>${pending?'Request received':b.status==='Confirmed'?'You’re booked':'Appointment '+b.status.toLowerCase()}</h2>${summary(b)}${c.announcements.afterNote&&pending?`<p class="copy banner">${esc(c.announcements.afterNote)}</p>`:''}${pending?`<div class="deposit"><strong>Next, text Aniyah directly.</strong><p>Send your ${money(b.deposit)} non-refundable deposit by Zelle or Apple Pay to ${formatted(c.phone)}. Text Aniyah for the address. Aniyah will confirm your time after payment. Send your design inspo${b.place.includes('Winthrop')?' and building name':''} too.</p></div>`:''}<a class="primary" href="${sms(c.phone,msg)}">${icon('message-circle')} Text Aniyah</a>${loyaltyCard(bookingMember())}<button id="copy" class="secondary">${icon('copy')} Copy private status link</button><p style="margin-top:12px">Save this link to check for updates. Keep it private.</p><details style="margin-top:14px"><summary>Booking policies</summary>${policies(c)}</details>`)
+ show(`<div class="eyebrow">${pending?'Pending deposit':b.status} · ${b.id.slice(0,8)}</div><h2>${pending?'Request received':b.status==='Confirmed'?'You’re booked':'Appointment '+b.status.toLowerCase()}</h2>${summary(b)}${c.announcements.afterNote&&pending?`<p class="copy banner">${esc(c.announcements.afterNote)}</p>`:''}${pending?`<div class="deposit"><strong>Next, text Aniyah directly.</strong><p>Send your ${money(b.deposit)} non-refundable deposit by Zelle or Apple Pay to ${formatted(c.phone)}. Text Aniyah for the address. Aniyah will confirm your time after payment. Send your design inspo${b.place.includes('Winthrop')?' and building name':''} too.</p></div>`:''}<a class="primary" href="${sms(c.phone,msg)}">${icon('message-circle')} Text Aniyah</a>${bookingMember()?'<button class="secondary" data-visits>My appointments '+icon('arrow-right')+'</button>':''}${loyaltyCard(bookingMember())}<button id="copy" class="secondary">${icon('copy')} Copy private status link</button><p style="margin-top:12px">Save this link to check for updates. Keep it private.</p><details style="margin-top:14px"><summary>Booking policies</summary>${policies(c)}</details>`)
  $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(url);toast('Private link copied')}catch{prompt('Copy your private link',url)}}
 }
 async function lookup(secret){
@@ -206,7 +220,7 @@ async function submit(e){
  $('[data-back]').disabled=true
  try{
  const r=await api({...f,revision,action:'book'})
- recall(r.secret);receipt(r.receipt,r.secret);home();memberLoad(c).catch(()=>{})
+ recall(r.secret);receipt(r.receipt,r.secret);home();memberLoad(c).catch(()=>{});refresh().catch(()=>{})
  }catch(e){
  if(e.status===409){
   await refresh().catch(()=>{})
@@ -235,6 +249,7 @@ document.addEventListener('click',async e=>{
  if(el.matches('.toggle'))return toggle(!$('#nav').classList.contains('open'))
  toggle(false)
  const d=el.dataset
+ if(e.composedPath().includes($('#visitHub'))||'visits' in d)return
  if('dismiss' in d){modal.close();$('#services').scrollIntoView();return}
  if('menu' in d){menuCat=+d.menu;menu();$('#menu').scrollIntoView();return}
  if('book' in d)return start(d.book===''?null:+d.book,d.pick)
@@ -260,17 +275,25 @@ document.addEventListener('click',async e=>{
  for(const key of ['length','design','time'])if(key in d){
    f[key==='time'?'start':key]=+d[key]
    document.querySelectorAll('[data-'+key+']').forEach(x=>x.setAttribute('aria-pressed',String(x===el)))
-   if(key==='time')$('[data-next]').disabled=false
+   if(key==='time'){
+    preferred={date:f.date,start:f.start};openingNote=''
+    $('[data-next]').disabled=false
+    $('[data-next]').innerHTML=time(f.start)+' · Your details '+icon('arrow-right')
+   }
    else $('#estimate').innerHTML=summary(q())
    return
  }
- if(d.month){month=moveMonth(month,+d.month);f.date=null;f.start=null;return draw()}
- if(d.day){f.date=d.day;f.start=null;return draw()}
+ if(d.month){month=moveMonth(month,+d.month);f.date=null;f.start=null;openingNote='';return draw()}
+ if(d.day){f.date=d.day;f.start=null;openingNote='';return draw()}
 })
 home()
 refresh().then(()=>{
  if(step)return
- if(location.hash.startsWith('#visit='))memberLoad(c).catch(()=>{}).then(()=>lookup(location.hash.slice(7)))
+ if(hub.route()){
+  if(hub.route()==='availability')memberInit(c)
+  hub.open()
+ }
+ else if(location.hash.startsWith('#visit='))memberLoad(c).catch(()=>{}).then(()=>lookup(location.hash.slice(7)))
  else if(location.pathname==='/book')start(null)
  else if(!memberInit(c))welcome()
 }).catch(()=>{$('#notice').textContent='Live availability is temporarily unavailable. Text Aniyah for help.'})

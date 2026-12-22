@@ -12,7 +12,7 @@ self.addEventListener('notificationclick',e=>{
    for(const client of await self.clients.matchAll({type:'window',includeUncontrolled:true})){
     if(!new URL(client.url).pathname.startsWith('/admin')){await client.focus();client.postMessage('my-nailed');return}
    }
-   return self.clients.openWindow('/#account')
+   return self.clients.openWindow('/#appointments')
   }
   for(const client of await self.clients.matchAll({type:'window',includeUncontrolled:true})){
    if(new URL(client.url).pathname==='/admin'){await client.focus();client.postMessage('schedule');return}

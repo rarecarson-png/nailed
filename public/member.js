@@ -1,5 +1,5 @@
 import {$,api,esc,icon,show,modal,toast,summary,sms} from './ui.js'
-import {clientPasswordMin,formatted} from './model.js'
+import {clientPasswordMin,formatted,splitVisits,dateLabel,time} from './model.js'
 import {stars,filled,couponTitle} from './rewards.js'
 
 import {notifications,standalone} from './notifications.js'
@@ -27,6 +27,7 @@ function homeCard(){
  alerts.refresh()
  $('#accountLabel').textContent=member?'My Nailed':'Join now'
  $('#signInLink').hidden=!!member
+ document.dispatchEvent(new Event('nailed-member'))
  const card=$('#memberHome')
  card.hidden=!member
  card.innerHTML=member?`<button class="wrap" data-account><span>My Nailed</span>${stars(member.stamps)}<span>${filled(member.stamps)}/6 <span class="more-text">stars · 15% off at six</span></span><strong>${member.coupons.length} coupon${member.coupons.length===1?'':'s'} ${icon('chevron-right')}</strong></button>`:''
@@ -114,6 +115,7 @@ function signup(kind='join',temporary=null){
    if(form.isConnected){
     if(resume&&!recovery){const finish=resume;resume=null;return finish(member)}
     if(wantsAlerts&&!recovery){wantsAlerts=false;return alerts.open()}
+    if(!recovery&&location.hash==='#appointments')return modal.close()
     account()
    }
   }catch(err){form.querySelector('.error').textContent=err.message;button.disabled=false;button.textContent='Try again'}
@@ -123,13 +125,13 @@ const progress=(n,label)=>`<div class="reward-progress"><div class="row"><span>$
 function account(kind='join'){
  if(!member)return signup(kind)
  const {name,code,coupons,appointments,referrals}=member
- const next=appointments.filter(b=>['Pending','Confirmed'].includes(b.status)).sort((a,b)=>a.date.localeCompare(b.date)||a.start-b.start)
- const previous=appointments.filter(b=>!next.includes(b)).reverse()
+ const {upcoming:[next]}=splitVisits(appointments)
 
  const entry=b=>`<div class="member-visit"><div class="eyebrow">${esc(b.status)} · ${b.id.slice(0,8)}</div>${summary(b)}
  ${b.status==='Pending'?`<a class="line-link" href="${sms(config.phone,'Hi Aniyah! Please send the deposit and address details for my booking '+b.id.slice(0,8)+'.')}">Text Aniyah for the deposit and address ${icon('arrow-up-right')}</a>`:''}</div>`
  show(`<div class="eyebrow">My Nailed · ${formatted(member.phone)}</div><h2>Hi, ${esc(name.split(' ')[0])}</h2>
  ${recovery?`<div class="recovery"><b>Save your recovery key</b><p>You’ll need this if you forget your password. Store it privately.</p><code>${recovery}</code><div class="row"><button data-copy-key class="line-link">Copy key</button><button data-hide-key class="line-link">I saved it</button></div></div>`:''}
+ <button type="button" class="open-visits" data-visits>${icon('calendar-days')}<span><strong>My appointments</strong>${next?'<small>Next · '+dateLabel(next.date,{weekday:'short',month:'short',day:'numeric'})+' at '+time(next.start)+' ET</small>':''}</span>${icon('chevron-right')}</button>
  ${alerts.button('secondary account-notify')}
  <div class="reward-pass"><div class="row"><b>My referral code</b><button data-copy-ref>${code} ${icon('copy')}</button></div>
  ${progress(referrals,'Next 25% coupon')}
@@ -139,11 +141,10 @@ function account(kind='join'){
  <h3 class="member-heading">Coupons (${coupons.length})</h3>
  ${coupons.length?coupons.map(x=>`<div class="my-coupon">${icon('gem')} ${couponTitle[x.type]}</div>`).join('')+(coupons.some(x=>x.type==='welcome')?'<p>Your first appointment discount applies automatically.</p>':'<p>Choose a coupon when you customize your service.</p>'):'<p>Your earned coupons will appear here.</p>'}
  ${resume?'<button class="primary" data-resume>Continue my booking</button>':`<button class="primary" data-book>Book appointment ${icon('arrow-up-right')}</button>`}
- <h3 class="member-heading">Appointments</h3>${next.map(entry).join('')||'<p>No upcoming appointments.</p>'}
- ${previous.length?`<details class="member-past"><summary>Past & canceled (${previous.length})</summary>${previous.map(entry).join('')}</details>`:''}
+ ${next?'<h3 class="member-heading">Next appointment</h3>'+entry(next):''}
  <div class="member-links"><button data-signout class="line-link">Sign out</button><button class="line-link" data-account>Refresh</button></div>`)
 }
-async function openAccount(kind='join'){
+export async function openAccount(kind='join'){
  requested=true;$('#joinCard').hidden=true
  show('<h2>My Nailed</h2><p>Checking your account…</p>')
  const title=modal.querySelector('h2')
@@ -191,7 +192,7 @@ document.addEventListener('click',async e=>{
 })
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&config&&member&&!modal.open)memberLoad(config).catch(()=>{})})
 setInterval(()=>{if(!document.hidden&&config&&member&&!modal.open)memberLoad(config).catch(()=>{})},45000)
-navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='my-nailed'&&!modal.open)openAccount()})
+navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='my-nailed'&&!modal.open)document.dispatchEvent(new Event('nailed-visits'))})
 
 export function updatePrompt(c){
  config=c
