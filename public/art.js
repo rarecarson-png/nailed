@@ -1,0 +1,8 @@
+export function art(i){
+ const drawings=[
+ `<g transform="rotate(25 32 32)"><rect x="13" y="14" width="13" height="39" rx="6.5" fill="white"/><path d="M13 25Q20 33 26 25M13 22Q20 29 26 22" fill="#fd9ec2"/><rect x="29" y="5" width="14" height="45" rx="7" fill="white"/><path d="M29 17Q36 26 43 17M29 14Q36 22 43 14" fill="#fd9ec2"/><rect x="46" y="13" width="12" height="36" rx="6" fill="white"/><path d="M46 23Q52 31 58 23M46 20Q52 28 58 20" fill="#fd9ec2"/></g>`,
+ `<g transform="rotate(12 32 32)"><rect x="25" y="4" width="13" height="24" rx="2" fill="white"/><path d="M29 8v15M21 27h21v6q8 2 8 9v12q0 4-4 4H17q-4 0-4-4V42q0-7 8-9Z" fill="white"/><path d="M14 39q9-4 18 0t17 0v15q0 3-3 3H17q-3 0-3-3Z" fill="#fca4c4"/><path d="M19 44v8" stroke="white" stroke-width="3"/></g>`,
+ `<path d="M13 28v15q18 15 37 0V28" fill="#fdaac8"/><path d="M3 24 32 10l29 14-29 14Z" fill="white"/><path d="m31 23 24 8v16"/><circle cx="55" cy="48" r="2" fill="white"/><path d="m55 50-3 8h6Z" fill="#ffaccd"/>`,
+ `<g transform="rotate(-10 32 32)"><path d="M8 20h10l5-8h16l5 8h11q4 0 4 4v24q0 5-5 5H9q-5 0-5-5V24q0-4 4-4Z" fill="white"/><circle cx="31" cy="36" r="13" fill="#ffaecb"/><circle cx="31" cy="36" r="8" fill="white"/><path d="M28 34q1-2 4-2M49 26h4"/></g>`]
+ return `<svg class="art" viewBox="0 0 66 66" stroke="#24171d" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="33" cy="34" r="28" fill="#ffe1ed" stroke="none"/>${drawings[i]}<path fill="#ed85ab" stroke-width="1.25" d="M11 6Q11 14 17 14Q11 14 11 22Q11 14 5 14Q11 14 11 6Z" transform="translate(${i===0?0:42} ${i===2?-6:0})"/></svg>`
+}

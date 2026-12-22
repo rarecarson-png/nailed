@@ -1,0 +1,191 @@
+import {categories,options,quote,slots,duration,time,dateLabel,money,formatted,plusDay,startConfig} from './model.js'
+import {$,show,modal,esc,api,icon,toast,logo,sms,policies,calendar,summary,monthOf,moveMonth,instagram} from './ui.js'
+import {art} from './art.js'
+$('#logo').innerHTML=logo
+$('.ig').innerHTML=instagram
+const photos=[['leopard','Pink French tips with leopard and zebra print'],['zebra','Sculpted pink flowers and black flame tips'],['shell','Crystal and seashell nail art'],['pink','Custom pink character art'],['chrome','Pink and silver chrome details']]
+let index=0
+const img=n=>`<img src="/${photos[n][0]}.webp" alt="${photos[n][1]}">`
+function cycle(n){
+ index=(n+photos.length)%photos.length
+ $('.left').innerHTML=img(index)
+ $('.right').innerHTML=img((index+1)%photos.length)
+ $('#pager').innerHTML=photos.map((p,i)=>`<button aria-label="Show ${p[1]}" data-pic="${i}" aria-pressed="${i===index}"></button>`).join('')
+}
+cycle(0)
+function preview(n){
+ cycle(n)
+ show(`<div class="eyebrow">Nailed by Niyah</div><h2>Nail cam</h2>${img(index).replace('<img','<img id="gallerypic"')}<div class="row"><button class="round" data-slide="-1" aria-label="Previous photo">${icon('arrow-left')}</button><p>${index+1} / ${photos.length}</p><button class="round" data-slide="1" aria-label="Next photo">${icon('arrow-right')}</button></div><button class="primary" data-book>Book a set ${icon('arrow-up-right')}</button>`)
+}
+let touch
+$('.prints').ontouchstart=e=>{touch=e.touches[0].clientX}
+$('.prints').ontouchend=e=>{let dx=e.changedTouches[0].clientX-touch;if(Math.abs(dx)>45)cycle(index-Math.sign(dx))}
+function toggle(open){
+ $('#nav').classList.toggle('open',open)
+ $('.toggle').setAttribute('aria-expanded',String(open))
+ $('.toggle').innerHTML=icon(open?'x':'menu')
+}
+window.addEventListener('scroll',()=>{
+ const links=[...document.querySelectorAll('nav a')]
+ const active=links.filter(a=>$(a.hash).getBoundingClientRect().top<=130).at(-1)
+ links.forEach(a=>a.classList.toggle('current',a===active))
+},{passive:true})
+let c=startConfig,live,f={},step=0,month='',sending=false,pre=null,revision,ready=false
+const low=i=>Math.min(...options(c,i).filter(s=>s.id!=='fill'||!options(c,i).some(t=>t.id!=='fill')).map(x=>x.price))+(i===2?c.travel.price:0)
+const cats=()=>categories.map((_,i)=>i).filter(i=>options(c,i).length)
+function home(){
+ $('#cards').innerHTML=cats().map(i=>`<button class="card" data-book="${i}">${art(i)}${icon('arrow-up-right')}<b>${categories[i]}</b><span>${i===0&&options(c,i).some(s=>s.id!=='fill')?'Full sets from':'From'} ${money(low(i))}${i===2?' · Winthrop':''}</span></button>`).join('')
+ $('#rules').innerHTML=policies(c)
+ document.querySelectorAll('.contact').forEach(a=>a.href=sms(c.phone))
+ $('#notice').textContent=c.open?'':'Online booking is paused. Text Aniyah to ask about an opening.'
+ try{if(localStorage.getItem('nailed.latest'))$('#saved').innerHTML='<button class="line-link" data-saved>Check my last appointment '+icon('calendar-days')+'</button>'}catch{}
+}
+async function refresh(){
+ live=await api()
+ c=live.config
+ ready=true
+ home()
+}
+const msgLink=()=>`<a class="secondary" href="${sms(c.phone)}">${icon('message-circle')} Text Aniyah · ${formatted(c.phone)}</a>`
+async function start(cat){
+ if(sending)return
+ pre=cat
+ f={cat,design:0,length:0,remove:false}
+ step=1
+ if(!ready)show('<h2>Booking policies</h2><p>Loading current availability…</p>')
+ try{
+   await refresh()
+   if(!c.open||!cats().length)return show('<h2>Bookings paused</h2><p>Contact Aniyah to check availability.</p>'+msgLink())
+   revision=c.revision
+   if(!cats().includes(pre))pre=f.cat=null
+   draw(1)
+ }catch{show('<h2>Let’s get you booked</h2><p>Availability couldn’t load. Please try again or text Aniyah.</p>'+msgLink()+'<button class="primary" data-book>Try again</button>')}
+}
+const next=(name='Continue')=>`<button class="primary" data-next>${name} ${icon('arrow-right')}</button>`
+const back=()=>`<button class="back" data-back>${icon('arrow-left')} Back</button>`
+const q=()=>quote(c,f)
+const available=d=>slots(c,live.busy,d,q().mins,live.now)
+function selectFirst(){
+ let d=live.now.today
+ while(d<=live.now.through&&!available(d).length)d=plusDay(d,1)
+ f.date=d<=live.now.through?d:null
+ month=monthOf(f.date||live.now.today)
+ f.start=null
+}
+function draw(n=step){
+ step=n
+ let html=n===1?'':back()
+ if(n===1){
+ html+=`<div class="eyebrow">Before you book</div><h2>Booking policies</h2>${policies(c)}<div class="forward"><label class="check"><input type="checkbox" id="accept" ${f.accepted?'checked':''}>I’ve read and agree to the booking policies.</label>${next('Choose my service')}</div>`
+ }else if(n===2){
+ html+='<h2>Choose a service</h2>'+cats().map(i=>`<button class="choice" data-cat="${i}">${art(i)}<span><b>${categories[i]}</b><small>${i===0&&options(c,i).some(s=>s.id!=='fill')?'Full sets from':'From'} ${money(low(i))}</small></span>${icon('chevron-right')}</button>`).join('')
+ }else if(n===3){
+ html+=`<h2>${categories[f.cat]}</h2>${f.cat===2?`<div class="summary">Winthrop dorm visits include ${money(c.travel.price)} for travel and ${duration(c.travel.mins)} of extra time.</div>`:''}`
+ html+=options(c,f.cat).map(s=>`<button class="choice" data-service="${s.id}"><span><b>${esc(s.name)}</b><small>${esc(s.description)}</small></span><span>${money(s.price+(f.cat===2?c.travel.price:0))}+<small>${duration(s.mins+(f.cat===2?c.travel.mins:0))}</small></span>${icon('chevron-right')}</button>`).join('')
+ }else if(n===4){
+ const s=c.services.find(x=>x.id===f.service)
+ html+=`<h2>${esc(s.name)}</h2>`
+ if(s.group===0)html+='<div class="label">Length</div><div class="slots">'+c.lengths.map((l,i)=>`<button class="slot" data-length="${i}" aria-pressed="${f.length===i}">${l.name}<small>${money(s.price+l.price+(f.cat===2?c.travel.price:0))}</small><small>${duration(s.mins+l.mins+(f.cat===2?c.travel.mins:0))}</small></button>`).join('')+'</div>'
+ if(s.group!==3)html+='<div class="label">Nail art</div>'+c.designs.map((t,i)=>`<button class="choice" data-design="${i}" aria-pressed="${f.design===i}"><b>${i?'Tier '+i+' · ':''}${esc(t.name)}</b><span style="margin-left:auto">${i?'+'+money(t.price,t.max):'Included'}${i?'<small>+'+duration(t.mins)+'</small>':''}</span></button>`).join('')
+ if(s.id!=='fill'&&c.removal.active)html+=`<label class="check"><input id="remove" type="checkbox" ${f.remove?'checked':''}>Add soak-off of Aniyah’s work (+${money(c.removal.price)} · ${duration(c.removal.mins)})</label>`
+ html+=`<div id="estimate">${summary(q())}</div><p>Send your inspiration to Aniyah for an exact quote.</p><div class="forward">${next('Choose date & time')}</div>`
+ }else if(n===5){
+ html+=`<h2>Date & time</h2><p>${duration(q().mins)} · Eastern time · ${money(q().price,q().max)}</p>${calendar(month,f.date,d=>available(d).length,live.now)}`
+ if(f.date){
+ html+=`<b class="label">${dateLabel(f.date)} · Start time</b><div class="slots">${available(f.date).map(t=>`<button class="slot" aria-pressed="${t===f.start}" data-time="${t}">${time(t)}</button>`).join('')}</div><div class="forward">${next('Your details')}</div>`
+ }else html+='<p>No date selected. Choose an open day or try a different month.</p>'+msgLink()
+ }else if(n===6){
+ html+=`<h2>Your details</h2>${summary({...q(),date:f.date,start:f.start})}<form id="clientForm"><label>Full name<input required name="name" autocomplete="name" minlength="2" maxlength="70" value="${esc(f.name)}"></label><label>Mobile number<input required type="tel" name="phone" autocomplete="tel" placeholder="(555) 555-0123" maxlength="20" value="${esc(f.phone)}"></label><label>Design notes (optional)<textarea name="notes" rows="2" maxlength="500" placeholder="Shape, colors or inspiration">${esc(f.notes)}</textarea></label><input class="hide" name="company" tabindex="-1" autocomplete="off"><div class="deposit"><strong>Deposit due · ${money(c.deposit)}</strong><p>After submitting, text Aniyah for the deposit and address. This is a request until she confirms it.</p></div><p class="error" role="alert"></p><button type="submit" class="primary">Request appointment ${icon('arrow-right')}</button></form>`
+ }
+ show(html)
+ if(n===1)$('[data-next]').disabled=!f.accepted
+ if(n===5&&f.date)$('[data-next]').disabled=f.start==null
+ if(n===6)$('#clientForm').onsubmit=submit
+}
+function recall(secret){try{localStorage.setItem('nailed.latest',secret)}catch{}}
+function receipt(b,secret){
+ const pending=b.status==='Pending'
+ const msg=`Hi Aniyah! My ${b.service} request is for ${dateLabel(b.date)} at ${time(b.start)} (ref ${b.id.slice(0,8)}). ${pending?'Can you send me the '+money(b.deposit)+' deposit instructions and confirm the address?':'I have a question about my booking.'}`
+ const url=location.origin+'/#visit='+secret
+ show(`<div class="eyebrow">${pending?'Pending deposit':b.status} · ${b.id.slice(0,8)}</div><h2>${pending?'Request received':b.status==='Confirmed'?'You’re booked':'Appointment '+b.status.toLowerCase()}</h2>${summary(b)}${pending?`<div class="deposit"><strong>Next, text Aniyah directly.</strong><p>Message ${formatted(c.phone)} for the ${money(b.deposit)} non-refundable deposit and address. Aniyah will confirm your time after payment. Send your design inspo${b.place.includes('Winthrop')?' and building name':''} too.</p></div>`:''}<a class="primary" href="${sms(c.phone,msg)}">${icon('message-circle')} Text Aniyah</a><button id="copy" class="secondary">${icon('copy')} Copy private status link</button><p style="margin-top:12px">Save this link to check for updates. Keep it private.</p><details style="margin-top:14px"><summary>Booking policies</summary>${policies(c)}</details>`)
+ $('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(url);toast('Private link copied')}catch{prompt('Copy your private link',url)}}
+}
+async function lookup(secret){
+ try{const r=await api({action:'lookup',secret});receipt(r.receipt,secret)}catch(e){toast(e.message)}
+}
+async function submit(e){
+ e.preventDefault()
+ if(sending)return
+ const btn=e.target.querySelector('[type=submit]')
+ sending=btn.disabled=true
+ btn.textContent='Sending request…'
+ modal.oncancel=e=>e.preventDefault()
+ $('.close').disabled=true
+ $('[data-back]').disabled=true
+ try{
+ const r=await api({...f,revision,action:'book'})
+ recall(r.secret);receipt(r.receipt,r.secret);home()
+ }catch(e){
+ if(e.status===409){
+  await refresh().catch(()=>{})
+  if(c.revision!==revision)await startOver()
+  else{selectFirst();draw(5)}
+  toast(e.message)
+ }else{
+  $('.error').textContent=e.status?e.message:'Connection interrupted. Text Aniyah to check if your request arrived before retrying.'
+  btn.disabled=false;btn.textContent='Request appointment'
+  $('[data-back]').disabled=false;$('.close').disabled=false
+ }
+ }finally{sending=false;modal.oncancel=null}
+}
+function startOver(){revision=c.revision;pre=null;f={cat:null,length:0,design:0,remove:false};draw(1)}
+modal.addEventListener('input',e=>{
+ const x=e.target
+ if(x.name)f[x.name]=x.value
+ if(x.id==='accept'){f.accepted=x.checked;$('[data-next]').disabled=!f.accepted}
+ if(x.id==='remove'){f.remove=x.checked;$('#estimate').innerHTML=summary(q())}
+})
+document.addEventListener('click',async e=>{
+ const el=e.target.closest('button,a')
+ if(!el||sending)return
+ if(el.matches('.toggle'))return toggle(!$('#nav').classList.contains('open'))
+ toggle(false)
+ const d=el.dataset
+ if('book' in d)return start(d.book===''?null:+d.book)
+ if('saved' in d)return lookup(localStorage.getItem('nailed.latest'))
+ if('pic' in d)return cycle(+d.pic)
+ if('slide' in d)return preview(index+Number(d.slide))
+ if(el.matches('.left'))return preview(index)
+ if(el.matches('.right'))return cycle(index+1)
+ if('back' in d)return draw(step===3&&pre!=null?1:step-1)
+ if('next' in d){
+  if(step===4){
+   el.disabled=true
+   try{await refresh()}catch{el.disabled=false;return toast('Can’t load availability. Please try again.')}
+   if(!modal.open||step!==4)return
+   if(revision!==c.revision){startOver();return toast('Menu updated. Review the latest details.')}
+   selectFirst()
+  }
+  return draw(step===1&&pre!=null?3:step+1)
+ }
+ if('cat' in d){f.cat=+d.cat;return draw(3)}
+ if(d.service){Object.assign(f,{service:d.service,length:0,design:0,remove:false});return draw(4)}
+ for(const key of ['length','design','time'])if(key in d){
+   f[key==='time'?'start':key]=+d[key]
+   document.querySelectorAll('[data-'+key+']').forEach(x=>x.setAttribute('aria-pressed',String(x===el)))
+   if(key==='time')$('[data-next]').disabled=false
+   else $('#estimate').innerHTML=summary(q())
+   return
+ }
+ if(d.month){month=moveMonth(month,+d.month);f.date=null;f.start=null;return draw()}
+ if(d.day){f.date=d.day;f.start=null;return draw()}
+})
+home()
+refresh().then(()=>{
+ if(location.hash.startsWith('#visit='))lookup(location.hash.slice(7))
+ else if(location.pathname==='/book')start(null)
+}).catch(()=>{$('#notice').textContent='Live availability is temporarily unavailable. Text Aniyah for help.'})
+function sync(){if(!document.hidden&&!modal.open)refresh().catch(()=>{})}
+document.addEventListener('visibilitychange',sync)
+setInterval(sync,60000)
+

@@ -1,0 +1,74 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {quote,slots,clock,publicData,startConfig} from '../public/model.js'
+import {book,amend,receipt,validateConfig} from '../lib/rules.js'
+import {initial} from '../lib/storage.js'
+const now=clock(new Date('2026-12-22T12:00:00Z'))
+const f={cat:0,service:'acrylic',length:2,design:0,remove:false,accepted:true,revision:1,date:'2026-12-23',start:600,name:'Sample Name',phone:'2025550137',notes:'blue',mins:1,price:1}
+test('prices and time come from the server menu',()=>{
+ const db=initial()
+ assert.deepEqual([0,1,2].map(length=>{const {mins,price}=quote(db.config,{...f,length});return [price,mins]}),[[50,120],[60,150],[70,180]])
+ const {b}=book(db,f,'test',now)
+ assert.equal(b.price,70);assert.equal(b.mins,180)
+})
+test('campus travel, design ranges and soak-off stack',()=>{
+ const q=quote(startConfig,{...f,cat:2,remove:true,design:2})
+ assert.deepEqual([q.price,q.max,q.mins],[115,120,280])
+})
+test('pending, confirmed, adjacent and canceled visits',()=>{
+ const db=initial()
+ const b=book(db,f,'test',now).b
+ const choices=()=>slots(db.config,db.bookings,b.date,60,now)
+ assert.ok(choices().includes(780));assert.ok(!choices().includes(750))
+ assert.throws(()=>book(db,{...f,start:720},'another',now))
+ amend(db,{...b,status:'Confirmed'},now)
+ assert.ok(!choices().includes(750))
+ amend(db,{...b,start:780},now)
+ assert.ok(choices().includes(600));assert.ok(!choices().includes(780))
+ amend(db,{...b,status:'Canceled'},now)
+ assert.ok(choices().includes(780))
+})
+test('weekends, time off, closing time, past and invalid requests',()=>{
+ const db=initial()
+ db.config.blocks=[{date:f.date,start:690,mins:30}]
+ for(const partial of [{},{start:960},{start:601},{date:'2026-12-26'},{date:'2026-12-21'},{accepted:false},{revision:0},{length:4},{design:11},{cat:1},{phone:'202'}]){
+   assert.throws(()=>book(db,{...f,...partial},'a',now))
+ }
+ assert.ok(slots(db.config,[],f.date,180,now).includes(900))
+})
+test('client and lookup payloads exclude personal data',()=>{
+ const db=initial(),{b,secret}=book(db,f,'sample-ip',now)
+ for(const value of [f.name,f.phone,'sample-ip',secret,b.lookup]){
+   assert.equal(JSON.stringify(publicData(db)).includes(value),false)
+   assert.equal(JSON.stringify(receipt(b)).includes(value),false)
+ }
+})
+test('admin edits protect existing quotes and stale calendars',()=>{
+ const db=initial(),b=book(db,f,'test',now).b
+ const edited=structuredClone(db.config)
+ edited.services[0].price=60
+ db.config=validateConfig(edited,db.config,db.bookings)
+ assert.equal(quote(db.config,f).price,80)
+ assert.equal(b.price,70)
+ assert.throws(()=>book(db,{...f,start:810},'new',now))
+ const invalid=structuredClone(db.config);invalid.blocks=[{date:b.date,start:610,mins:30}]
+ assert.throws(()=>validateConfig(invalid,db.config,db.bookings))
+})
+test('Eastern date calculations account for daylight saving time',()=>{
+ assert.equal(clock(new Date('2027-02-01T04:30Z')).today,'2027-01-31')
+ assert.equal(clock(new Date('2027-07-01T04:30Z')).minutes,30)
+})
+test('simultaneous requests cannot both reserve the same time',async()=>{
+ const {mkdtemp,rm}=await import('node:fs/promises')
+ const {tmpdir}=await import('node:os')
+ const {join}=await import('node:path')
+ const old=process.cwd(),dir=await mkdtemp(join(tmpdir(),'nailed-test-'))
+ try{
+  process.chdir(dir)
+  process.env.NAILED_DEV='1'
+  const {update,read}=await import('../lib/storage.js?test')
+  const two=await Promise.allSettled([600,630].map(start=>update(db=>book(db,{...f,start},'sample',now))))
+  assert.equal(two.filter(t=>t.status==='fulfilled').length,1)
+  assert.equal((await read()).db.bookings.length,1)
+ } finally{process.chdir(old);await rm(dir,{recursive:true,force:true})}
+})

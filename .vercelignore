@@ -1,0 +1,5 @@
+.local
+images
+.env*
+tests
+dev.mjs

@@ -1,0 +1,32 @@
+# Nailed by Niyah
+
+Mobile booking site and private studio calendar for a single nail artist in Fort Mill, SC. The booking site runs at /, the booking flow starts at /book, and the owner dashboard runs at /admin.
+
+## Running locally
+
+Use Node.js 24 and npm. Install with `npm ci`, run `npm test`, and start the local server with `npm run dev`. Open http://127.0.0.1:4173/admin. The local-only setup code is `local-setup` unless SETUP is defined. Local records stay in the ignored .local directory. The development server generates temporary push keys at startup. Never expose that server to the public.
+
+## Vercel
+
+Use the Other preset, run `npm run build` and publish dist. Keep the api directory in the repository root. Connect a private Vercel Blob store to the project.
+
+Configure the following values on the server only.
+
+- BLOB_READ_WRITE_TOKEN comes from the private store.
+- NAILED_SETUP_HASH is the lowercase SHA-256 hex digest of a random, privately delivered one-time setup code. This code only works before the owner creates a password. Changing it does not replace an existing password.
+- NAILED_VAPID is the JSON string produced by web-push.generateVAPIDKeys(). Keep both keys stable. The browser only receives the public key after owner login.
+
+Production uses studio/v1.json. Other Vercel environments use a separate preview path. The API reads private storage without CDN caching and uses conditional writes to prevent simultaneous updates from silently overwriting one another. The local tests exercise the shared scheduling rules and local write queue. The hosted storage behavior should also be checked after changes to the store or SDK.
+
+## Studio workflow
+
+1. In /admin, create the owner password using the private setup code. Save the password in a password manager. Under Hours, verify the weekly schedule and block out holidays or existing appointments. Use Prices and Settings to review services, policies, deposit and contact information.
+2. Clients must accept the policies first. Each request reserves the full selected time until canceled. The client can text Aniyah for payment instructions and the exact address. Keep deposits and addresses out of the public menu. A lookup link shows only appointment details and status.
+3. On receipt of the deposit, mark the request confirmed. Review unpaid requests and cancel stale ones manually. Contact clients directly when moving or canceling their time. Client status links reflect the change on reopening. This is a standalone calendar with no Acuity import, automated text messages or payment processing.
+4. To receive new request alerts on an iPhone running iOS 16.4 or newer, visit /admin in Safari, choose Share, Add to Home Screen and Add. Open Nailed from its icon, sign in, tap the bell and enable notifications. A test notification is sent to that device. Signing out removes its subscription.
+5. Review the client list and upcoming schedule in the dashboard. Client names, notes and phone numbers require an authenticated session. Session cookies expire after 30 days. Keep the private booking store and Vercel access limited to authorized people.
+
+## Assets
+
+All nail photography and the artist portrait are crops of the artist's supplied screenshots. The animal-print background is decorative. Photos are for this artist's website only. Font and Lucide licenses are bundled into dist/licenses.txt during build.
+

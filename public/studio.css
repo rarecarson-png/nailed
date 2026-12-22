@@ -1,0 +1,66 @@
+body{background:#fffbfc}
+header{padding-top:env(safe-area-inset-top)}
+.studio{max-width:1080px;margin:36px auto 100px}
+.auth{width:min(440px,100%);background:white;padding:32px;margin:9vh auto;border-radius:24px;border:1px solid var(--border);box-shadow:0 12px 65px #64324c0c}
+.auth p,.box p,details p,.hint{font-size:14px;color:var(--muted);margin:9px 0 13px}
+.auth h2{font-size:39px}.auth img{width:63px;border-radius:17px;margin-bottom:19px}
+.siteLink{font-size:14px}
+#tabs:not(:empty){display:flex;gap:12px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);margin:0 0 31px}
+#tabs button{display:flex;gap:8px;align-items:center;padding:14px 3px 16px;color:var(--muted);font-weight:550;border-bottom:2px solid transparent}
+#tabs button[aria-pressed=true]{border-color:var(--rose);color:var(--rose)}
+#panel>.row:first-child{margin-bottom:25px}
+#panel h2{font-size:clamp(31px,3vw,43px)}
+.box,.settings details{border-radius:18px;padding:21px 24px;background:white;border:1px solid var(--border);margin-bottom:14px}
+.schedule{display:grid;grid-template-columns:360px minmax(0,1fr);gap:22px;align-items:start}
+.calendar{margin:0}.day.has:after{content:'';position:absolute;bottom:3px;width:5px;height:5px;border-radius:50%;background:#e76f9c;left:calc(50% - 2px)}
+.agenda{padding:0 0 20px;overflow:hidden}.agenda>.row{padding:20px 20px 10px}.agenda>.row strong{font-size:18px}
+.agenda>.hint{padding:0 20px}.list-item{display:flex;align-items:center;gap:13px;padding:17px 0;text-align:left;width:100%;border-top:1px solid var(--border);min-width:0}
+.agenda .list-item{padding:16px 20px}
+.list-item span{min-width:0;overflow-wrap:anywhere}.list-item span:first-child{flex:1}.list-item small{display:block;color:var(--muted);font-size:13px}
+.list-item:hover{color:var(--rose);background:#fffbfc}
+.status{display:inline-block;border-radius:20px;font-size:12px;background:var(--blush);color:var(--rose);padding:5px 10px;font-weight:600}
+.Confirmed{color:#27634c;background:#e6f6eb}.Canceled,.Completed{color:#5c5358;background:#f2eff1}
+.subnav{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 18px;padding:0 17px}
+.subnav button{padding:7px 13px;border-radius:25px;font-size:13px;background:#f7f3f5}
+.subnav button[aria-pressed=true]{background:var(--ink);color:white}
+.settings{max-width:760px;margin:auto}
+.settings details{padding:0 20px}
+summary{cursor:pointer;font-weight:600}
+.settings summary{padding:18px 0}.settings summary small{display:block;color:var(--muted);font-weight:400;margin-left:16px}
+.settings details[open]{padding-bottom:10px}
+.pair,.rate{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}
+.pair label,.rate label{min-width:0}
+.rate{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rate input,.pair input{padding:10px 8px}
+.hour{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:10px;border-top:1px solid var(--border);padding:10px 0}
+.hour input[type=time]{padding:9px 6px}
+.hour label{font-size:14px;font-weight:500}
+.save{position:sticky;bottom:0;padding:12px 0 max(12px,env(safe-area-inset-bottom));background:#fffbfc}
+#panel .settings h2{margin:0 0 20px}
+#panel .box h3:not(:first-child),dialog h3{margin-top:20px}
+#panel p+h3{padding-top:8px}
+.bad{color:#a02345}
+#modal p{overflow-wrap:anywhere}
+@media(max-width:760px){
+ .studio{margin:12px auto 70px;width:94%}.actions{gap:10px}.siteLink{font-size:12px}
+ .schedule{grid-template-columns:1fr;gap:0}
+ #tabs:not(:empty){gap:0;margin-bottom:20px}
+ #tabs button{flex-direction:column;gap:4px;font-size:12px;padding:8px 5px}
+ .box{padding:16px}
+ .agenda{padding:0 0 12px}
+ .agenda>.row,.agenda .list-item{padding:15px 14px}
+ #alerts{padding:9px;min-height:35px}
+ #alerts .full{display:none}.auth{padding:26px 20px;width:96%}
+ #logout{width:28px}
+ .list-item{gap:6px;font-size:14px}
+ .list-item small{font-size:12px}
+ .list-item .icon{width:15px}
+ .settings details{padding:0 13px}
+ .hour{grid-template-columns:1.1fr 1fr 1fr;gap:4px}
+ .hour label{font-size:12px;gap:6px}.hour input[type=time]{font-size:13px;padding:8px 0}
+ .rate label{font-size:12px}.small{padding:0 14px;min-height:39px}
+ .head .brand b{font-size:23px}.head .brand{gap:5px}
+ .subnav{padding:0 12px;gap:5px}
+ .subnav button{font-size:12px;padding:7px 10px}
+ .box .hint{font-size:13px}
+}
