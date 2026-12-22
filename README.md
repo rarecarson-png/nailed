@@ -51,6 +51,14 @@ Use Clients → Create account, or open a guest in Clients. Verify their phone n
 
 Schedule includes call and text links, booking notes and deposit status. For a new manual or guest visit with a matching member number, open the appointment and confirm the account link once you have verified the client. Only linked appointments are visible on that account. Removing a pending or confirmed visit cancels it, frees the time and retains the payment record in Clients. Restoring the record leaves it canceled until you reopen it. Removing a name from the schedule’s client list only hides the name. Restore it under Clients or book another visit.
 
+## Login help
+
+Clients can tap Contact Aniyah on the sign-in and recovery screens. The link opens a text draft addressed to the studio without including credentials.
+
+If someone has lost both their password and their recovery key, verify their identity first. In Clients, open the account and choose Create temporary password. Enter a fresh Google Authenticator code, then copy the sign-in instructions and share them privately with the number on file. The temporary password appears once and expires after 15 minutes. You can cancel it or replace it from the same profile. No messages are sent automatically.
+
+The client uses the temporary password on the usual sign-in form, then chooses a new password before accessing their account. Completing the reset creates a new recovery key, ends other sessions and clears old device registrations. Signing in with the usual password or using the original recovery key cancels any pending temporary password. Existing clients’ personal passwords cannot be displayed.
+
 ## Notifications
 
 The daily job runs at 15:00 UTC. It uses Eastern dates and sends reminders for tomorrow’s confirmed appointments linked to an account. Sunday fill-in reminders are enabled by default for subscribed members. Members can turn them off in Manage notifications. Changes, stars and rewards do not generate client alerts.

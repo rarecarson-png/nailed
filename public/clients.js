@@ -93,10 +93,51 @@ export function clients(panel,state,home,load){
    <div class="summary">${filled(state.cards?.[phone]||0)} / 6 stars${m?` · ${m.coupons.length} coupons · ${m.referrals} referrals<br>${m.invitation?'Temporary password expires':'Referral code'} · ${m.invitation?stampDate(m.invitation.until)+' ET':esc(m.code)}<br>${m.studioCreated?'Created by studio':'Joined'} · ${stampDate(m.joined)} ET${m.activated?'<br>Activated · '+stampDate(m.activated)+' ET':''}`:''}</div>
    ${!m||m.invitation?`<button class="primary" id="setupClient">${m?'Replace temporary password':'Create account'}</button>`:''}
    ${m?.invitation?'<button class="secondary" id="revokeInvite">Cancel invitation</button>':''}
+   ${m&&!m.invitation?passwordControls(m):''}
    <h3>Appointments</h3>${p.visits.map(b=>listItem(b)+notes(b)).join('')||'<p>No appointments yet.</p>'}`)
   if($('#setupClient'))$('#setupClient').onclick=()=>setup(p)
+  if($('#issueReset'))$('#issueReset').onclick=()=>resetPassword(p)
+  if($('#cancelReset'))$('#cancelReset').onclick=e=>{
+   if(confirm('Cancel this temporary password? The client’s own password will still work.'))save(e.currentTarget,{action:'cancelReset',phone,code:m.code,resetId:m.passwordReset.id},'Temporary password canceled')
+  }
   if($('#revokeInvite'))$('#revokeInvite').onclick=e=>{
    if(confirm('Revoke the temporary password and return this client to guest status? Bookings and loyalty stars are kept.'))save(e.currentTarget,{action:'revokeInvitation',phone,invitationId:m.invitation.id},'Invitation canceled')
+  }
+ }
+ function passwordControls(m){
+  const reset=m.passwordReset,active=reset?.until>Date.now()
+  return `<section class="client-password"><h3>Password</h3>
+   <p>${active?'Temporary password issued. It expires at '+stampDate(reset.until)+' ET.':reset?'The last temporary password expired.':'Only the client knows their password.'}</p>
+   <button class="secondary" id="issueReset">${icon('lock')} ${active?'Replace':'Create'} temporary password</button>
+   ${active?'<button class="line-link" id="cancelReset">Cancel temporary password</button>':''}
+  </section>`
+ }
+ function resetPassword(p){
+  const m=p.member,reset=m.passwordReset
+  show(`<button class="back" id="backToClient">${icon('arrow-left')} Back to client</button>
+   <h2>Temporary password</h2>
+   <div class="summary"><strong>${esc(m.name)}</strong><br>${formatted(m.phone)}</div>
+   <p>Verify the client’s identity first. Share the password only with the number above. It will appear once and expire in 15 minutes.</p>
+   ${reset?.until>Date.now()?'<p>This replaces their previous temporary password.</p>':''}
+   <form id="resetClient">
+   <label>Google Authenticator code<input name="otp" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6 digits" required></label>
+   <p class="error" role="alert"></p>
+   <button class="primary">Generate temporary password</button></form>`)
+  $('#backToClient').onclick=()=>details(p)
+  $('#resetClient').onsubmit=async e=>{
+   e.preventDefault()
+   const form=e.target,btn=form.querySelector('button')
+   btn.disabled=true
+   try{
+    const result=await api({action:'issueReset',phone:m.phone,code:m.code,resetId:reset?.id??null,otp:form.elements.otp.value})
+    form.reset()
+    if(modal.open&&form.isConnected)showPassword(result,true)
+    await load().catch(()=>toast('Refresh Clients to update password status.'))
+   }catch(err){
+    form.reset()
+    form.querySelector('.error').textContent=err.message
+    btn.disabled=false
+   }
   }
  }
  function setup(p){
@@ -124,17 +165,25 @@ export function clients(panel,state,home,load){
  }
 }
 
-function showPassword(result){
+function showPassword(result,reset=false){
  const {password,phone,name,until}=result
- const instructions='Your Nailed account is ready. Sign in at https://nailedbyniyahh.vercel.app/#signin with '+formatted(phone)+' and the temporary password '+password+'. Choose your own password before '+stampDate(until)+' ET.'
+ const intro=reset?'Here’s the temporary password you requested for Nailed.':'Your Nailed account is ready.'
+ const instructions=intro+' Sign in at https://nailedbyniyahh.vercel.app/#signin with '+formatted(phone)+' and the temporary password '+password+'. Choose your own password before '+stampDate(until)+' ET.'
  show(`<div class="eyebrow">Private · Shown once</div><h2>Temporary password</h2>
    <p>${esc(name)} · ${formatted(phone)}</p><code id="tempPassword">${esc(password)}</code>
    <p>Expires ${stampDate(until)} ET. Verify the number, then share privately. Nothing has been sent.</p>
+   ${reset?'<p>The client must choose a new password before accessing their account. Signing in with their usual password cancels this reset.</p>':''}
    <button class="primary" id="copyLogin">${icon('copy')} Copy sign-in details</button>
    <a class="secondary" href="sms:+1${phone}">${icon('message-circle')} Open Messages</a>
    <button type="button" class="secondary" data-close>Done</button>`)
  const secret=$('#tempPassword')
- modal.addEventListener('close',()=>{if(!modal.open&&secret.isConnected)modal.replaceChildren()},{once:true})
+ const timer=setTimeout(()=>{
+  if(modal.open&&secret.isConnected){modal.close();toast('Temporary password expired')}
+ },Math.max(0,until-Date.now()))
+ modal.addEventListener('close',()=>{
+  clearTimeout(timer)
+  if(!modal.open&&secret.isConnected)modal.replaceChildren()
+ },{once:true})
  $('#copyLogin').onclick=async()=>{
   try{await navigator.clipboard.writeText(instructions);toast('Copied. Paste into a private message.')}
   catch{toast('Press and hold the password to copy it.')}

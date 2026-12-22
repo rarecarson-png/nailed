@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {randomBytes} from 'node:crypto'
 import {TOTP} from 'otpauth'
-import {beginLogin,completeLogin,isAdmin} from '../lib/auth.js'
+import {beginLogin,completeLogin,isAdmin,verifyResetCode} from '../lib/auth.js'
 import {hash} from '../lib/rules.js'
 import {initial} from '../lib/storage.js'
 import {publicData} from '../public/model.js'
@@ -67,3 +67,17 @@ test('existing owner password is kept, old sessions fail closed, and OTP attempt
  assert.ok(next.enroll)
 })
 
+
+test('Reset requires an owner session and a fresh authenticator code and enforces attempt limits',async()=>{
+ const db=initial()
+ const start=await beginLogin(db,f,'test',t)
+ const used=otp(start,t)
+ const {session}=await completeLogin(db,start.challenge,{value:used},t)
+ const fresh=otp(start,t+60000)
+ assert.throws(()=>verifyResetCode(db,'',fresh,t+60000),{status:401})
+ assert.equal(verifyResetCode(db,session,used,t),null)
+ assert.equal(verifyResetCode(db,session,fresh,t+60000),true)
+ assert.equal(verifyResetCode(db,session,fresh,t+60000),null)
+ for(let i=0;i<5;i++)assert.equal(verifyResetCode(db,session,'bad',t+60000),null)
+ assert.throws(()=>verifyResetCode(db,session,otp(start,t+120000),t+120000),{status:429})
+})

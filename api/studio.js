@@ -1,8 +1,8 @@
-import {stamp,preferences,authenticate,memberFor,memberLifetime,requireMember,profile,rosterMember,linkVisit,provisionClient,revokeInvitation,attachMember,rewardUpdates,subscribeClient,logoutMember} from '../lib/members.js'
+import {stamp,preferences,authenticate,memberFor,memberLifetime,requireMember,profile,rosterMember,issueReset,cancelReset,linkVisit,provisionClient,revokeInvitation,attachMember,rewardUpdates,subscribeClient,logoutMember} from '../lib/members.js'
 import {read,update} from '../lib/storage.js'
 import {check,hash,book,amend,archiveVisit,scheduleClient,receipt,validateConfig} from '../lib/rules.js'
 import {publicData,dateLabel,time} from '../public/model.js'
-import {beginLogin,completeLogin,isAdmin,lifetime,challengeLifetime} from '../lib/auth.js'
+import {beginLogin,completeLogin,verifyResetCode,isAdmin,lifetime,challengeLifetime} from '../lib/auth.js'
 import {notify,pushKeys,pushSummary,reserveCampaign,deliver} from '../lib/push.js'
 function requireAdmin(db,s){check(isAdmin(db,s),'Please sign in to the studio.',401)}
 function cookie(name,value,seconds){
@@ -118,6 +118,14 @@ export default async function handler(req,res){
      })
      return send({accepted,devices:jobs.length})
    }
+   if(f.action==='issueReset'){
+     const result=await update(db=>{
+       if(!verifyResetCode(db,s,f.otp))return null
+       return issueReset(db,f)
+     })
+     check(result,'Enter a fresh Google Authenticator code. If you just used one, wait for the next code.',422)
+     return send(result)
+   }
    if(f.action==='provisionClient'){
      return send(await update(db=>{
        requireAdmin(db,s)
@@ -133,6 +141,7 @@ export default async function handler(req,res){
          break
        case 'save':db.config=validateConfig(f.config,db.config,db.bookings);break
        case 'stamp':return stamp(db,f)
+       case 'cancelReset':cancelReset(db,f);break
        case 'revokeInvitation':revokeInvitation(db,f);break
        case 'linkVisit':linkVisit(db,f);break
        case 'scheduleClient':scheduleClient(db,f);break

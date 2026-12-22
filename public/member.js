@@ -80,7 +80,7 @@ function signup(kind='join',temporary=null){
  const title=temporary?'Choose your password':joining?'Join Nailed':reset?'Reset password':'Welcome back'
  const intro=temporary?'Your temporary password worked. Set a private password to finish signing in.':
   joining?'Sign up with a friend’s code for 15% off your first appointment. Earn 25% off for every five friends who join with your code.':
-  reset?'Enter your private recovery key and a new password.':'Sign in to see your appointments and rewards.'
+  reset?'Enter your recovery key and a new password. If Aniyah gave you a temporary password, use it on the sign-in screen.':'Sign in to see your appointments and rewards.'
  show(`<div class="eyebrow">My Nailed</div><h2>${title}</h2>
  <p>${intro}</p>
  <form id="joinForm">
@@ -92,7 +92,9 @@ function signup(kind='join',temporary=null){
  ${joining?`<label>Referral code (optional)<input name="ref" autocomplete="off" maxlength="8" value="${esc(invite)}" placeholder="Friend’s code"></label>`:''}
  <p class="error" role="alert"></p><button type="submit" class="primary">${temporary?'Save password and sign in':joining?'Create account':reset?'Reset password':'Sign in'} ${icon('arrow-right')}</button>
  </form><div class="member-links"><button class="line-link" data-auth="${joining||reset||temporary?'clientLogin':'join'}">${joining?'Already a member? Sign in':reset||temporary?'Back to sign in':'Create account'}</button>
- ${kind==='clientLogin'&&!temporary?'<button data-auth="recoverClient" class="line-link">Forgot password?</button>':''}</div>`)
+ ${kind==='clientLogin'&&!temporary?'<button data-auth="recoverClient" class="line-link">Forgot password?</button>':''}</div>
+ <div class="login-help">Having trouble logging in?
+ <a href="${sms(config.phone,'Hi Aniyah! I’m having trouble logging in to Nailed. Can you help me?')}">${icon('message-circle')} Contact Aniyah <span>${formatted(config.phone)}</span></a></div>`)
  $('#joinForm').onsubmit=async e=>{
   e.preventDefault()
   const form=e.target,button=form.querySelector('button')

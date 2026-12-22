@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {initial} from '../lib/storage.js'
-import {authenticate,memberFor,profile,rosterMember,provisionClient,revokeInvitation,linkVisit,rewardUpdates,stamp} from '../lib/members.js'
+import {issueReset,cancelReset,authenticate,memberFor,profile,rosterMember,provisionClient,revokeInvitation,linkVisit,rewardUpdates,stamp} from '../lib/members.js'
 import {archiveVisit,scheduleClient,amend} from '../lib/rules.js'
 import {pushSummary,deliver,reserveCampaign,reserveReminders} from '../lib/push.js'
 import reminders from '../api/reminders.js'
@@ -133,4 +133,58 @@ test('A public request cannot trigger reminders',async()=>{
  const res={setHeader(){},end(){}}
  await reminders({method:'GET',headers:{}},res)
  assert.equal(res.statusCode,401)
+})
+
+test('A reset shows one temporary password, keeps account data, and revokes old access on completion',async()=>{
+ const db=initial()
+ const original=await authenticate(db,{phone,name,password:'original password',action:'join'},'test',now)
+ const m=db.members[0],target={phone,code:m.code,resetId:null}
+ const login=(password,newPassword,at=now)=>authenticate(db,{action:'clientLogin',phone,password,newPassword},'test',at)
+ db.bookings=[visit({memberId:m.id})]
+ for(let count=0;count<6;count++)stamp(db,{phone,count,delta:1})
+ const {password,until}=await issueReset(db,target,now)
+ assert.equal(until,now+900000)
+ assert.equal(JSON.stringify(db).includes(password),false)
+ const roster=rosterMember(db,m)
+ assert.deepEqual(Object.keys(roster.passwordReset).sort(),['id','until'])
+ assert.ok(!JSON.stringify(roster).includes(password))
+ assert.ok(!JSON.stringify(profile(db,m,original.session)).includes('passwordReset'))
+ await assert.rejects(issueReset(db,target,now),{status:409})
+ assert.deepEqual(await login(password),{requiresPassword:true})
+ assert.equal(memberFor(db,original.session,now),m)
+ assert.equal(m.sessions.length,1)
+ await assert.rejects(login(password,password),/different/)
+ await assert.rejects(login(password,'short'),/8 characters/)
+ const result=await login(password,'mynewkey')
+ assert.notEqual(result.recovery,original.recovery)
+ assert.equal(m.passwordReset,undefined)
+ assert.equal(memberFor(db,original.session,now),undefined)
+ assert.equal(memberFor(db,result.session,now),m)
+ assert.equal(profile(db,m,result.session).member.appointments.length,1)
+ assert.equal(m.coupons.length,1)
+ assert.equal(await login(password,'newagain'),null)
+ assert.equal(await login('original password'),null)
+ assert.ok((await login('mynewkey')).session)
+})
+
+test('Temporary reset passwords expire, can be replaced or canceled, and never lock out the original client',async()=>{
+ const db=initial()
+ const original=await authenticate(db,{phone,name,password:'original password',action:'join'},'test',now)
+ const m=db.members[0],target=()=>({phone,code:m.code,resetId:m.passwordReset?.id??null})
+ const login=(password,at=now)=>authenticate(db,{action:'clientLogin',phone,password},'test',at)
+ const first=await issueReset(db,target(),now)
+ await assert.rejects(login(first.password,first.until),/expired/)
+ const oldTarget=target()
+ const second=await issueReset(db,oldTarget,now)
+ assert.throws(()=>cancelReset(db,oldTarget),{status:409})
+ assert.equal(await login(first.password),null)
+ cancelReset(db,target())
+ assert.equal(await login(second.password),null)
+ const third=await issueReset(db,target(),now)
+ assert.ok((await login('original password')).session)
+ assert.equal(await login(third.password),null)
+ const fourth=await issueReset(db,target(),now)
+ const recovered=await authenticate(db,{phone,key:original.recovery,password:'other password',action:'recoverClient'},'test',now)
+ assert.ok(recovered.recovery)
+ assert.equal(await login(fourth.password),null)
 })
