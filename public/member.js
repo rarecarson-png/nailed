@@ -78,24 +78,27 @@ async function copy(value){
 }
 function signup(kind='join',temporary=null){
  const joining=kind==='join',reset=kind==='recoverClient'
+ const phone=temporary?.phone??$('#joinForm [name=phone]')?.value??''
  const title=temporary?'Choose your password':joining?'Join Nailed':reset?'Reset password':'Welcome back'
  const intro=temporary?'Your temporary password worked. Set a private password to finish signing in.':
   joining?'Sign up with a friend’s code for 15% off your first appointment. Earn 25% off for every five friends who join with your code.':
-  reset?'Enter your recovery key and a new password. If Aniyah gave you a temporary password, use it on the sign-in screen.':'Sign in to see your appointments and rewards.'
+  reset?'Enter the recovery key you saved when you set up your account or last reset your password.':'Sign in to see your appointments and rewards.'
  show(`<div class="eyebrow">My Nailed</div><h2>${title}</h2>
  <p>${intro}</p>
  <form id="joinForm">
  ${joining?'<label>Full name<input name="name" required autocomplete="name" minlength="2" maxlength="70"></label>':''}
- <label>Mobile number<input name="phone" type="tel" required maxlength="20" autocomplete="username" placeholder="(555) 555-0123" ${temporary?'readonly value="'+esc(temporary.phone)+'"':''}></label>
- ${reset?'<label>Recovery key<input name="key" required autocomplete="off" maxlength="32"></label>':''}
+ <label>Mobile number<input name="phone" type="tel" required maxlength="20" autocomplete="username" placeholder="(555) 555-0123" value="${esc(phone)}" ${temporary?'readonly':''}></label>
+ ${reset?'<label>Recovery key<input name="key" required autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="Paste your recovery key"></label>':''}
  <label>${reset||temporary?'New password':'Password'}<input name="password" type="password" required minlength="${clientPasswordMin}" maxlength="180" autocomplete="${kind==='clientLogin'&&!temporary?'current-password':'new-password'}" placeholder="At least ${clientPasswordMin} characters"></label>
  ${temporary?'<label>Repeat new password<input name="repeat" type="password" required maxlength="180" autocomplete="new-password"></label>':''}
  ${joining?`<label>Referral code (optional)<input name="ref" autocomplete="off" maxlength="8" value="${esc(invite)}" placeholder="Friend’s code"></label>`:''}
  <p class="error" role="alert"></p><button type="submit" class="primary">${temporary?'Save password and sign in':joining?'Create account':reset?'Reset password':'Sign in'} ${icon('arrow-right')}</button>
  </form><div class="member-links"><button class="line-link" data-auth="${joining||reset||temporary?'clientLogin':'join'}">${joining?'Already a member? Sign in':reset||temporary?'Back to sign in':'Create account'}</button>
  ${kind==='clientLogin'&&!temporary?'<button data-auth="recoverClient" class="line-link">Forgot password?</button>':''}</div>
- <div class="login-help">Having trouble logging in?
- <a href="${sms(config.phone,'Hi Aniyah! I’m having trouble logging in to Nailed. Can you help me?')}">${icon('message-circle')} Contact Aniyah <span>${formatted(config.phone)}</span></a></div>`)
+ ${reset?`<div class="login-help">
+ <p>Can’t find your recovery key or still having trouble?</p>
+ <a class="secondary" href="${sms(config.phone,'Hi Aniyah! I need help resetting my Nailed password. Can you help me get back into my account?')}">${icon('message-circle')} Need extra help? Text Aniyah</a>
+ <span>${formatted(config.phone)}</span></div>`:''}`)
  $('#joinForm').onsubmit=async e=>{
   e.preventDefault()
   const form=e.target,button=form.querySelector('button')
@@ -117,8 +120,14 @@ function signup(kind='join',temporary=null){
     if(wantsAlerts&&!recovery){wantsAlerts=false;return alerts.open()}
     if(!recovery&&location.hash==='#appointments')return modal.close()
     account()
+    if(reset)toast('Password reset. You’re signed in.')
    }
-  }catch(err){form.querySelector('.error').textContent=err.message;button.disabled=false;button.textContent='Try again'}
+  }catch(err){
+   const message=form.querySelector('.error')
+   message.textContent=reset&&err.status===401?'Check your mobile number and recovery key, or tap Need extra help below.':err.message
+   button.disabled=false;button.textContent='Try again'
+   if(reset&&form.isConnected)message.scrollIntoView({block:'nearest'})
+  }
  }
 }
 const progress=(n,label)=>`<div class="reward-progress"><div class="row"><span>${label}</span><strong>${n%5} / 5</strong></div><div>${Array.from({length:5},(_,i)=>`<i class="${i<n%5?'earned':''}"></i>`).join('')}</div></div>`

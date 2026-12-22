@@ -80,6 +80,7 @@ body:has(dialog[open]) #joinCard,body:has(nav.open) #joinCard{display:none}
  #memberHome button{gap:4px}#memberHome button .six-stars{font-size:14px}
 }
 @media(max-width:365px){.head .brand b{display:none}.brand img{width:37px}header .actions{gap:12px}}
-.login-help{margin-top:20px;padding-top:16px;border-top:1px solid var(--border);font-size:14px;color:var(--muted)}
-.login-help a{display:flex;align-items:center;gap:7px;flex-wrap:wrap;color:var(--ink);width:fit-content;font-weight:600;min-height:42px;text-decoration:underline;text-underline-offset:4px}
-.login-help a span{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:400}
+.login-help{margin-top:18px;padding-top:16px;border-top:1px solid var(--border);text-align:center;text-wrap:balance}
+.login-help p{font-size:14px}
+.login-help .secondary{padding:8px;gap:7px;margin:10px 0 6px}
+.login-help span{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}

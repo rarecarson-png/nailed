@@ -59,7 +59,7 @@ My appointments at /#appointments requires a client account and shows the next a
 
 ## Login help
 
-Clients can tap Contact Aniyah on the sign-in and recovery screens. The link opens a text draft addressed to the studio without including credentials.
+On Sign in, clients can choose Forgot password? and reset their password with the recovery key they saved. A successful reset signs them in and gives them a replacement key to keep. If the key is missing or the reset fails, Need extra help? Text Aniyah opens a message draft without including any credentials.
 
 If someone has lost both their password and their recovery key, verify their identity first. In Clients, open the account and choose Create temporary password. Enter a fresh Google Authenticator code, then copy the sign-in instructions and share them privately with the number on file. A temporary password for an existing client expires after 15 minutes. For either kind of temporary password, the client’s profile offers View temporary password in the issuing tab for up to 15 minutes. Reloading, signing out or closing the tab clears the local copy. The studio checks the current account status before displaying it again. You can cancel it or replace it from the same profile. No messages are sent automatically.
 
