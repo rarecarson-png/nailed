@@ -64,7 +64,7 @@ test('stars reset at 6 and 12 and cannot be duplicated by a stale admin tab',()=
 })
 test('discounts cover the service and art range only and never change the deposit',()=>{
  const q={price:60,max:80,deposit:15}
- for(const [type,price,max] of [['welcome',57.5,76.5],['referral',47.5,62.5],['loyalty',52.5,69.5]]){
+ for(const [type,price,max] of [['welcome',52.5,69.5],['referral',47.5,62.5],['loyalty',52.5,69.5]]){
    const result=discount(q,{type},10)
    assert.deepEqual([result.price,result.max,result.deposit],[price,max,15])
  }
@@ -101,5 +101,44 @@ test('deposit checkbox confirms or reopens pending, cancellation keeps payment h
  for(const status of ['Confirmed','Pending','Confirmed','Canceled']){
   amend(db,{...b,status},now)
   assert.equal(receipt(b).depositReceived,status!=='Pending')
+ }
+})
+
+test('friend discount applies automatically on first booking and restores on cancellation',()=>{
+ const db=initial(),m=account(),welcome={id:'intro',type:'welcome'}
+ m.coupons.push({id:'stars',type:'loyalty'},welcome)
+ db.members=[m]
+ const first={...visit},f={member:true}
+ assert.equal(profile(db,m,session).member.coupons[0].type,'welcome')
+ db.bookings.push(first)
+ attachMember(db,first,f,session)
+ assert.deepEqual([first.price,first.max,first.discount,receipt(first).discountPercent],[42.5,59.5,'welcome',15])
+ assert.deepEqual(memberStats(db,m).coupons.map(x=>x.id),['stars'])
+ assert.throws(()=>attachMember(db,{...visit,id:'repeat'},{...f,coupon:welcome.id},session))
+ first.status='Canceled'
+ rewardUpdates(db,first,'Pending')
+ assert.equal(memberStats(db,m).coupons[0].type,'welcome')
+ const rebook={...visit,id:'new'}
+ db.bookings.push(rebook)
+ attachMember(db,rebook,f,session)
+ assert.equal(rebook.price,42.5)
+ assert.equal(welcome.used,rebook.id)
+ const second={...visit,id:'second'}
+ db.bookings.push(second)
+ attachMember(db,second,f,session)
+ assert.equal(second.price,50)
+ assert.equal(second.discount,undefined)
+})
+test('existing appointments block a first-visit discount even if originally booked as a guest',()=>{
+ for(const previous of [{phone:ownerPhone,status:'Completed'},{phone:ownerPhone,status:'Pending'},{memberId:'unique',status:'Confirmed'}]){
+  const db=initial(),m=account()
+  db.members=[m]
+  m.coupons.push({id:'intro',type:'welcome'})
+  db.bookings.push(previous)
+  assert.deepEqual(memberStats(db,m).coupons,[])
+  assert.throws(()=>attachMember(db,{...visit},{member:true,coupon:'intro'},session))
+  const b={...visit}
+  attachMember(db,b,{member:true},session)
+  assert.equal(b.price,50)
  }
 })

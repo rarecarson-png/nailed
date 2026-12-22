@@ -13,7 +13,7 @@ const reg='serviceWorker' in navigator?navigator.serviceWorker.register('/sw.js'
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e})
 window.addEventListener('appinstalled',()=>{installPrompt=null;toast('Nailed added to your device')})
 function describe(){
- return 'Friends get 5% off when they sign up with your code. You earn 25% off for every five friends who join.'
+ return 'Friends who sign up with your code get 15% off their first appointment. You earn 25% off for every five friends who join.'
 }
 export function loyaltyCard(m){
  return `<div class="stamp-card"><div class="row"><strong>${m?'My loyalty card':'Loyalty rewards'}</strong>${stars(m?.stamps||0)}</div><p>${m?filled(m.stamps)+' of 6 stars · Earn 15% off at six.':'Join to track your stars. Earn 15% off at six.'}</p>${m?'':'<button class="line-link" data-account>Join Nailed</button>'}</div>`
@@ -62,6 +62,7 @@ export function memberInit(c){
 export const bookingMember=()=>member
 export function couponOptions(coupon){
  if(!member?.coupons.length)return ''
+ if(member.coupons.some(x=>x.type==='welcome'))return '<p class="summary">Your friend code automatically takes 15% off your first appointment. The deposit and any travel fee stay the same.</p>'
  return `<label class="coupon-select">My coupons<select id="myCoupon"><option value="">Save for later</option>${member.coupons.map(x=>`<option value="${x.id}" ${x.id===coupon?'selected':''}>${couponTitle[x.type]}</option>`).join('')}</select></label><p>One coupon per visit. Travel fees and your deposit stay the same.</p>`
 }
 function shareURL(){return location.origin+'/?ref='+member.code}
@@ -72,7 +73,7 @@ function signup(kind='join'){
  const joining=kind==='join',reset=kind==='recoverClient'
  const title=joining?'Join Nailed':reset?'Reset password':'Welcome back'
  show(`<div class="eyebrow">My Nailed</div><h2>${title}</h2>
- <p>${joining?(invite?'Use the code below for 5% off. ':'')+describe()+' Earn 15% off when Aniyah adds your sixth star.':reset?'Enter your private recovery key and a new password.':'Sign in to see your appointments and rewards.'}</p>
+ <p>${joining?'Sign up with a friend’s code for 15% off your first appointment. Earn 25% off for every five friends who join with your code.':reset?'Enter your private recovery key and a new password.':'Sign in to see your appointments and rewards.'}</p>
  <form id="joinForm">
  ${joining?'<label>Full name<input name="name" required autocomplete="name" minlength="2" maxlength="70"></label>':''}
  <label>Mobile number<input name="phone" type="tel" required maxlength="20" autocomplete="username" placeholder="(555) 555-0123"></label>
@@ -115,7 +116,7 @@ function account(){
  <button class="secondary" data-share>Share my link ${icon('arrow-up-right')}</button></div>
  <p>${describe()}</p>${loyaltyCard(member)}
  <h3 class="member-heading">Coupons (${coupons.length})</h3>
- ${coupons.length?coupons.map(x=>`<div class="my-coupon">${icon('gem')} ${couponTitle[x.type]}</div>`).join('')+'<p>Choose a coupon when you customize your service.</p>':'<p>Your earned coupons will appear here.</p>'}
+ ${coupons.length?coupons.map(x=>`<div class="my-coupon">${icon('gem')} ${couponTitle[x.type]}</div>`).join('')+(coupons.some(x=>x.type==='welcome')?'<p>Your first appointment discount applies automatically.</p>':'<p>Choose a coupon when you customize your service.</p>'):'<p>Your earned coupons will appear here.</p>'}
  ${resume?'<button class="primary" data-resume>Continue my booking</button>':`<button class="primary" data-book>Book appointment ${icon('arrow-up-right')}</button>`}
  <button class="secondary" data-install>${icon('bell')} ${standalone()?'Notifications':'Home Screen & notifications'}</button>
  <h3 class="member-heading">Appointments</h3>${next.map(entry).join('')||'<p>No upcoming appointments.</p>'}
@@ -170,7 +171,7 @@ document.addEventListener('click',async e=>{
   if('copyRef' in d)return copy(member.code)
   if('share' in d){
    const url=shareURL()
-   if(navigator.share)await navigator.share({title:'Nailed by Niyah',text:'Use my code '+member.code+' to join Nailed by Niyah and get 5% off your nails.',url})
+   if(navigator.share)await navigator.share({title:'Nailed by Niyah',text:'Use my code '+member.code+' to join Nailed by Niyah and get 15% off your first appointment.',url})
    else await copy(url)
   }
   if('pwa' in d&&installPrompt){await installPrompt.prompt();installPrompt=null}
