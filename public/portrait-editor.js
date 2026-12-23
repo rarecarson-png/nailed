@@ -2,7 +2,7 @@ import {portraitUrl} from './ui.js'
 
 export const portraitSettings=`<section class="box portrait-editor" id="portraitEditor">
  <h3>About Aniyah photo</h3>
- <p>This portrait appears at the bottom of your client page. Choose a photo, check the crop and tap Save changes.</p>
+ <p>This portrait appears between Booking policies and Selected work on your client page. Choose a photo, check the crop and tap Save changes.</p>
  <div class="portrait-row">
   <img id="portraitPreview" alt="Portrait preview">
   <div>

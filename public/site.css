@@ -98,7 +98,7 @@ img[src="/white-lace.webp"]{--focus:50% 64%;--zoom:1.08}
 .rules>div+div{border-top:1px solid var(--border)}
 .rules strong{display:block;color:var(--ink);margin-bottom:3px}
 .rules .icon{margin-top:3px;color:var(--ink)}
-.nailcam{border-bottom:1px solid var(--border)}
+.nailcam{border-top:1px solid var(--border)}
 .photo-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:32px}
 @media(min-width:761px){.photo-grid button:nth-child(4n+1):nth-last-child(2){grid-column:2}}
 .photo-grid button{display:block;min-width:0;width:100%;overflow:hidden;position:relative;aspect-ratio:4/5;background:var(--paper)}
