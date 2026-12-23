@@ -1,8 +1,9 @@
 import {stamp,preferences,authenticate,memberFor,memberLifetime,requireMember,profile,rosterMember,issueReset,cancelReset,linkVisit,provisionClient,revokeInvitation,attachMember,subscribeClient,logoutMember} from '../lib/members.js'
-import {read,update} from '../lib/storage.js'
+import {read,update,getPortrait} from '../lib/storage.js'
+import {saveSettings} from '../lib/portrait.js'
 import {planAfterSave} from '../lib/admin-reminders.js'
 import {changeVisit,notifyChange} from '../lib/visit-updates.js'
-import {check,hash,book,scheduleClient,receipt,validateConfig} from '../lib/rules.js'
+import {check,hash,book,scheduleClient,receipt} from '../lib/rules.js'
 import {publicData,pushTitle} from '../public/model.js'
 import {beginLogin,completeLogin,verifyResetCode,isAdmin,lifetime,challengeLifetime} from '../lib/auth.js'
 import {notify,bookingAlert,pushKeys,adminPushState,reserveCampaign,deliver} from '../lib/push.js'
@@ -28,6 +29,14 @@ export default async function handler(req,res){
    const ip=hash((process.env.NAILED_SETUP_HASH||'')+(req.headers['x-vercel-forwarded-for']||req.headers['x-forwarded-for']||req.socket?.remoteAddress||'local').split(',')[0])
    if(req.method==='GET'){
      const {db}=await read()
+     const id=new URL(req.url,'https://local').searchParams.get('portrait')
+     if(id!==null){
+       check(id===db.config.about?.portrait&&/^[a-f0-9]{32}$/.test(id),'Photo unavailable.',404)
+       const bytes=await getPortrait(id)
+       res.setHeader('Content-Type','image/webp')
+       res.setHeader('Cache-Control','public, max-age=300')
+       return res.end(bytes)
+     }
      if(new URL(req.url,'https://local').searchParams.has('member')){
        const m=memberFor(db,client)
        return send({...profile(db,m,client),vapid:m?pushKeys().publicKey:undefined})
@@ -45,6 +54,12 @@ export default async function handler(req,res){
    check(req.method==='POST','Method unavailable.',405)
    check(req.headers['content-type']?.split(';')[0]==='application/json'&&req.headers['x-nailed']==='1'&&(!req.headers.origin||new URL(req.headers.origin).host===req.headers.host),'Use the studio website.',403)
    const f=req.body
+   if(f?.action==='save'){
+     const {portrait,...settings}=f
+     check(JSON.stringify(settings).length<60000)
+     await saveSettings(f,db=>requireAdmin(db,s))
+     return send({ok:true})
+   }
    check(f&&typeof f==='object'&&JSON.stringify(f).length<60000)
    if(['join','clientLogin','recoverClient'].includes(f.action)){
      const result=await update(db=>authenticate(db,f,ip))
@@ -153,7 +168,6 @@ export default async function handler(req,res){
          db.sessions=db.sessions.filter(x=>x.key!==hash(s))
          db.devices=db.devices.filter(x=>x.endpoint!==f.endpoint)
          break
-       case 'save':db.config=validateConfig(f.config,db.config,db.bookings);break
        case 'stamp':return stamp(db,f)
        case 'cancelReset':cancelReset(db,f);break
        case 'revokeInvitation':revokeInvitation(db,f);break

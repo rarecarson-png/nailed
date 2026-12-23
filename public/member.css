@@ -1,3 +1,4 @@
+:root{--paper:#fff3f6}
 header{background:var(--ink);border-bottom:0;color:white}
 header .brand img{filter:invert(1) hue-rotate(180deg) brightness(1.42);mix-blend-mode:screen}
 header .brand b{font-weight:400}

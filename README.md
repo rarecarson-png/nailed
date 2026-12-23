@@ -32,7 +32,7 @@ Production uses studio/v1.json. Other Vercel environments use a separate preview
 
 ## Assets
 
-The six original nail photographs appear in the interactive gallery and hero. The portrait is from the artist's supplied introduction. Photos are for this artist's website only. Font and Lucide licenses are bundled into dist/licenses.txt during build.
+The homepage shows seven pairs of photos. Selected work shows all 14 photos in a fixed order. The wordmark was traced from the supplied design. To change the portrait, open Settings, find About Aniyah, upload a photo and choose Save changes. Use original photo restores the supplied portrait. Photos are for this artist's website only. Font and Lucide licenses are bundled into dist/licenses.txt during build.
 
 
 ## Client accounts, payments and rewards

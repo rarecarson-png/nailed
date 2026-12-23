@@ -3,6 +3,7 @@ import {clients,contact,notes,listItem,clearRecent,clientFilter,pushCheck} from 
 import {notificationsPage} from './send.js'
 import {showChangeDraft} from './change-draft.js'
 import {availability} from './availability.js'
+import {portraitEditor,portraitSettings} from './portrait-editor.js'
 import {rangeLabel} from './hours.js'
 import {aboutContent,announcement,$,api,modal,show,esc,icon,logo,toast,sms,summary,monthOf,moveMonth,calendar} from './ui.js'
 import {hoursOn,categories,options,quote,useLength,useArt,useRemoval,dateLabel,duration,formatted,money,time,slots} from './model.js'
@@ -378,9 +379,11 @@ function settings(keep=false){
    <label>Your bio<textarea rows="7" data-key="about.bio" maxlength="1200" required>${esc(draft.about.bio)}</textarea></label>
    ${input('Text button label','about.contact','text','maxlength="40"')}
    <div class="row"><button type="button" class="secondary small" id="previewAbout">Preview bio</button>
+   <button type="button" class="line-link" id="editPortrait">Change photo</button>
    <button type="button" class="line-link" id="resetAbout">Reset bio</button></div></div>
    <div class="box"><h3>Booking details</h3>${input('Contact number (10 digits)','phone','tel','pattern="[0-9]{10}"')}${input('Non-refundable deposit ($)','deposit')}</div><div class="box"><h3>Policies</h3>${['Cancellations','Late arrivals','Nail prep','Fills & guests','Campus preparation'].map((label,i)=>input(label,'policies.'+i,'area')).join('')}</div>`
  }
+ if(tab===4)body+=portraitSettings
  panel.innerHTML='<form class="settings"><div class="edit-fields">'+body+'</div><div class="save"><p class="error" role="alert"></p><button type="submit" class="primary wide">'+icon('save')+' Save changes</button></div></form>'
  const form=$('.settings')
  form.addEventListener('invalid',e=>{const details=e.target.closest('details');if(details)details.open=true},true)
@@ -393,27 +396,35 @@ function settings(keep=false){
    dirty=true
   }
  }
+ let photo
  if(tab===4){
+   const checkDirty=()=>{if(form.isConnected)dirty=photo.value!==undefined||JSON.stringify(draft)!==JSON.stringify(c)}
+   photo=portraitEditor(form,c.about,checkDirty)
+   $('#editPortrait').onclick=()=>{
+     $('#portraitEditor').scrollIntoView({block:'center'})
+     $('#pickPortrait').focus({preventScroll:true})
+   }
   const fields=[...form.querySelectorAll('[data-key^="about."]')]
   const checkAbout=()=>fields.forEach(field=>field.setCustomValidity(field.value.trim()?'':'Enter some text for this field.'))
   for(const field of fields)field.addEventListener('input',checkAbout)
   $('#previewAbout').onclick=()=>{
     checkAbout()
-    if(fields.every(field=>field.reportValidity()))show(`<div class="eyebrow">Client preview</div><div class="bio about-preview">${aboutContent(draft.about,true)}</div><button class="primary" data-close>Back to editing</button>`)
+    if(fields.every(field=>field.reportValidity()))show(`<div class="eyebrow">Client preview</div><div class="bio about-preview">${aboutContent(draft.about,true,photo.src)}</div><button class="primary" data-close>Back to editing</button>`)
   }
   $('#resetAbout').onclick=()=>{
     draft.about=structuredClone(c.about)
     for(const field of fields)field.value=draft.about[field.dataset.key.split('.')[1]]
     checkAbout()
-    dirty=JSON.stringify(draft)!==JSON.stringify(c)
+    checkDirty()
     toast('Bio restored to the last saved version')
   }
  }
  form.onsubmit=async e=>{
   e.preventDefault()
   const btn=form.querySelector('[type=submit]')
+  if(photo?.busy||btn.disabled)return
   btn.disabled=true
-  try{await api({action:'save',config:draft});dirty=false;await load();toast('Saved to the client page')}
+  try{await api({action:'save',config:draft,portrait:photo?.value});dirty=false;await load();toast('Saved to the client page')}
   catch(e){btn.disabled=false;$('.error').textContent=e.message;if(e.status===401)await load()}
  }
 }

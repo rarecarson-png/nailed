@@ -30,6 +30,13 @@ header{padding-top:env(safe-area-inset-top)}
 .about-preview img{width:132px}
 .about-preview h2{margin:0}
 .about-preview .contact{pointer-events:none}
+.portrait-row{display:flex;align-items:center;gap:clamp(14px,4vw,26px)}
+.portrait-row>div{display:grid;justify-items:start;gap:10px}
+.portrait-editor [hidden]{display:none!important}
+#portraitPreview{width:clamp(90px,26vw,142px);aspect-ratio:1;border-radius:50%;object-fit:cover;background:var(--paper)}
+#portraitInfo:empty{display:none}
+#portraitInfo{margin-bottom:0;color:var(--ink)}
+#cropOffset{padding:0;border:none;accent-color:var(--ink);height:30px}
 .alert-settings{display:flex;flex-direction:column;align-items:flex-start}
 .alert-settings .line-link{margin-top:15px}
 @media(max-width:480px){.alert-settings .primary{width:100%;padding:0 10px}}

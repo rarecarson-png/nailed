@@ -2,8 +2,6 @@ import {copyFileSync,cpSync,mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import sharp from 'sharp'
 mkdirSync('dist',{recursive:true})
 cpSync('public','dist',{recursive:true})
-// Frame one hand from the supplied two-view collage in every gallery size.
-await sharp('public/flower-flames.webp').extract({left:29,top:0,width:350,height:439}).webp({lossless:true}).toFile('dist/flower-flames.webp')
 let licenses=''
 for(const f of ['dm-sans','bodoni-moda']){
  const folder='node_modules/@fontsource-variable/'+f+'/'

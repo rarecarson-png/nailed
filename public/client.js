@@ -7,18 +7,26 @@ $('#logo').innerHTML=logo
 $('.ig').innerHTML=instagram
 const photos=[
  ['pink-hibiscus','Pink floral French tips with pearls and glitter'],
- ['pearls','Pearls and rose gold shells on blush almond nails'],
+ ['pearl-shell','Pearls and rose gold shells on blush almond nails'],
  ['tropical-fruit','Hand-painted citrus and papayas with pink blossoms'],
  ['beach-day','Pink floral nails and a white knit sweater at the beach'],
  ['gold-turquoise','Gold-tipped almond nails with turquoise gems'],
- ['flower-flames','Black and white flames, zebra tips and pink flowers']
+ ['wine-leopard','Burgundy almond nails with leopard tips and crystal accents'],
+ ['blush-french','Blush pink French tips with gold and crystal bands'],
+ ['pink-pinstripe','Pale pink square nails with pinstripes, dots and tiny blossoms'],
+ ['mixed-print','Zebra, spotted and black French tips with crystals and lace'],
+ ['white-lace','White lace almond nails with gold stripes and pearls'],
+ ['tiger-blooms','Hand-painted tiger with hibiscus flowers and gold butterflies'],
+ ['pastel-kittens','Pastel square tips with cherries, kittens and hearts'],
+ ['floral-zebra','Pink flowers on black tips with zebra print and white flames'],
+ ['garnet-gold','Close-up of gold-edged garnet and tortoiseshell tips']
 ]
 let index=0,previewIndex=0
 const img=(n,attrs='')=>`<img ${attrs} src="/${photos[n][0]}.webp" alt="${photos[n][1]}">`
 const loop=n=>(n+photos.length)%photos.length
-const slideCount=photos.length/2
+const slideCount=Math.ceil(photos.length/2)
 function cycle(n){
- index=loop(n*2)
+ index=2*((n+slideCount)%slideCount)
  for(const [offset,el] of [...document.querySelectorAll('.print')].entries()){
   const [file,alt]=photos[loop(index+offset)]
   const image=el.querySelector('img')
@@ -28,9 +36,8 @@ function cycle(n){
  }
  const page=index/2+1
  $('#pager').innerHTML=`<strong>${String(page).padStart(2,'0')}</strong><span style="--page:${page*100/slideCount}%"></span>${String(slideCount).padStart(2,'0')}`
- // Keep one copy of each set on the page, even after a swipe.
- $('#photoGrid').innerHTML=photos.map((photo,i)=>i===index||i===index+1?'':`<button data-photo="${i}" aria-label="View ${photo[1]}">${img(i,'loading="lazy" decoding="async"')}<span>${icon('arrow-up-right')}</span></button>`).join('')
 }
+$('#photoGrid').innerHTML=photos.map((photo,i)=>`<button data-photo="${i}" aria-label="View ${photo[1]}">${img(i,'loading="lazy" decoding="async"')}<span>${icon('arrow-up-right')}</span></button>`).join('')
 cycle(0)
 function preview(n){
  previewIndex=loop(n)
@@ -49,6 +56,12 @@ modal.addEventListener('touchend',event=>{
  if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(point.clientY-swipe.clientY))preview(previewIndex-Math.sign(dx))
  swipe=null
 },{passive:true})
+$('.gallery').addEventListener('keydown',e=>{
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
+  e.preventDefault()
+  cycle(index/2+(e.key==='ArrowRight'?1:-1))
+ }
+})
 let touch
 $('.prints').ontouchstart=e=>{touch=e.touches[0]}
 $('.prints').ontouchend=e=>{
@@ -104,6 +117,8 @@ function home(){
  menu();configureDialogs()
  $('#rules').innerHTML=policies(c)
  $('#about').innerHTML=aboutContent(c.about??startConfig.about)
+ const portrait=$('#about img')
+ portrait.onerror=()=>{portrait.onerror=null;portrait.src='/aniyah.webp'}
  document.querySelectorAll('.contact').forEach(a=>a.href=sms(c.phone))
  $('#notice').textContent=c.open?'':'Online booking is paused. Text Aniyah to ask about an opening.'
  try{if(localStorage.getItem('nailed.latest'))$('#saved').innerHTML='<button class="line-link" data-saved>Check my last appointment '+icon('calendar-days')+'</button>'}catch{}
