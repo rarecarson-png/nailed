@@ -1,4 +1,5 @@
-body{background:#f7f7f5}
+:root{--studio-backdrop:#fff3f6}
+body{background:var(--studio-backdrop)}
 header{padding-top:env(safe-area-inset-top)}
 .studio{max-width:1080px;margin:36px auto 100px}
 .auth{width:min(440px,100%);background:white;padding:32px;margin:9vh auto;border:1px solid var(--border);}
@@ -17,7 +18,7 @@ header{padding-top:env(safe-area-inset-top)}
 .agenda>.hint{padding:0 20px}.list-item{display:flex;align-items:center;gap:13px;padding:17px 0;text-align:left;width:100%;border-top:1px solid var(--border);min-width:0}
 .agenda .list-item{padding:16px 20px}
 .list-item span{min-width:0;overflow-wrap:anywhere}.list-item span:first-child{flex:1}.list-item small{display:block;color:var(--muted);font-size:13px}
-.list-item:hover{color:var(--ink);background:#f7f7f5}
+.list-item:hover{color:var(--ink);background:var(--studio-backdrop)}
 .status{display:inline-block;font-size:12px;background:var(--paper);color:var(--ink);padding:5px 10px;font-weight:600}
 .Confirmed{color:#27634c;background:#e6f6eb}.Canceled,.Completed{color:var(--muted);background:#f1f1ef}
 .subnav{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 18px;padding:0 17px}
@@ -57,7 +58,7 @@ body:has(#panel .save){height:100vh;height:100dvh;overflow:hidden;display:grid;g
 .studio:has(.save) #tabs:not(:empty){margin:0;padding-top:clamp(0px,2vh,20px)}
 #panel>form:has(.save){height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr)}
 .edit-fields{overflow-y:auto;overscroll-behavior:contain;scroll-padding-block:12px;margin-inline:-6px;padding:clamp(12px,3vh,30px) 6px 4px}
-.save{border-top:1px solid #c3c3be;padding:10px 0 max(10px,env(safe-area-inset-bottom));background:#f7f7f5}
+.save{border-top:1px solid #c3c3be;padding:10px 0 max(10px,env(safe-area-inset-bottom));background:var(--studio-backdrop)}
 .save .error{margin:0 0 8px;overflow-wrap:anywhere;max-height:16dvh;overflow:auto}
 body:has(#panel .save) #toast{inset:max(10px,env(safe-area-inset-top)) 0 auto;pointer-events:none}
 #panel .settings h2{margin:0 0 20px}
