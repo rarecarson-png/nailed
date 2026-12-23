@@ -7,14 +7,14 @@ $('#logo').innerHTML=logo
 $('.ig').innerHTML=instagram
 const photos=[
  ['pink-hibiscus','Pink floral French tips with pearls and glitter'],
- ['pearl-shell','Pearls and rose gold shells on blush almond nails'],
+ ['mixed-print','Zebra, spotted and black French tips with crystals and lace'],
  ['tropical-fruit','Hand-painted citrus and papayas with pink blossoms'],
  ['beach-day','Pink floral nails and a white knit sweater at the beach'],
  ['gold-turquoise','Gold-tipped almond nails with turquoise gems'],
  ['wine-leopard','Burgundy almond nails with leopard tips and crystal accents'],
  ['blush-french','Blush pink French tips with gold and crystal bands'],
  ['pink-pinstripe','Pale pink square nails with pinstripes, dots and tiny blossoms'],
- ['mixed-print','Zebra, spotted and black French tips with crystals and lace'],
+ ['pearl-shell','Pearls and rose gold shells on blush almond nails'],
  ['white-lace','White lace almond nails with gold stripes and pearls'],
  ['tiger-blooms','Hand-painted tiger with hibiscus flowers and gold butterflies'],
  ['pastel-kittens','Pastel square tips with cherries, kittens and hearts'],
