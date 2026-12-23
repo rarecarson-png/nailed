@@ -6,8 +6,8 @@ import {aboutContent,announcement,$,show,modal,esc,api,icon,toast,logo,sms,polic
 $('#logo').innerHTML=logo
 $('.ig').innerHTML=instagram
 const photos=[
- ['pink-hibiscus','Pink floral French tips with pearls and glitter'],
- ['mixed-print','Zebra, spotted and black French tips with crystals and lace'],
+ ['floral-zebra','Pink flowers on black tips with zebra print and white flames'],
+ ['garnet-gold','Close-up of gold-edged garnet and tortoiseshell tips'],
  ['tropical-fruit','Hand-painted citrus and papayas with pink blossoms'],
  ['beach-day','Pink floral nails and a white knit sweater at the beach'],
  ['gold-turquoise','Gold-tipped almond nails with turquoise gems'],
@@ -18,8 +18,8 @@ const photos=[
  ['white-lace','White lace almond nails with gold stripes and pearls'],
  ['tiger-blooms','Hand-painted tiger with hibiscus flowers and gold butterflies'],
  ['pastel-kittens','Pastel square tips with cherries, kittens and hearts'],
- ['floral-zebra','Pink flowers on black tips with zebra print and white flames'],
- ['garnet-gold','Close-up of gold-edged garnet and tortoiseshell tips']
+ ['pink-hibiscus','Pink floral French tips with pearls and glitter'],
+ ['mixed-print','Zebra, spotted and black French tips with crystals and lace']
 ]
 let index=0,previewIndex=0
 const img=(n,attrs='')=>`<img ${attrs} src="/${photos[n][0]}.webp" alt="${photos[n][1]}">`
