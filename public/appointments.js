@@ -21,7 +21,7 @@ function myVisits(member,c,now){
   const pending=b.status==='Pending'
   const ref=`my ${b.service} on ${dateLabel(b.date)} at ${time(b.start)} ET (${b.id.slice(0,8)})`
   const text=what=>sms(c.phone,`Hi Aniyah! ${what}`)
-  const moved=b.lastChange?.kind==='moved'
+  const moved=b.lastChange?.kind==='moved'&&!b.lastChange.byClient
   return `<article class="visit-card" data-appointment="${esc(b.id)}">
     ${moved?`<p class="was-moved"><b>New appointment time</b><br>Previously ${visitTime(b.lastChange)}</p>`:''}
     <div class="row"><b>${pending?'Pending deposit':'Confirmed'}</b><span>${money(b.deposit)} deposit ${b.depositReceived?'received':'due'}</span></div>
@@ -33,8 +33,8 @@ function myVisits(member,c,now){
     ${moved?`<a class="primary" data-confirm-time href="${text('The new time on '+visitTime(b)+' works for me. Thank you!')}">${icon('message-circle')} Text to confirm new time</a>`:''}
     ${!moved||pending?`<a class="${moved?'line-link deposit-contact':'primary'}" href="${text(pending?'Can you send the deposit details and address for '+ref+'?':'I have a question about '+ref+'.')}">${icon('message-circle')} ${pending?'Text Aniyah about my deposit':'Text Aniyah'}</a>`:''}
     <div class="visit-requests">
-    <a class="line-link" href="${text('Can I reschedule '+ref+'?')}">Request a new time</a>
-    <a class="line-link" href="${text('I’d like to cancel '+ref+'. Please confirm.')}">Request cancellation</a></div>
+    <button class="line-link" data-manage-visit="${esc(b.id)}" data-intent="reschedule">Reschedule</button>
+    <button class="line-link" data-manage-visit="${esc(b.id)}" data-intent="cancel">Cancel appointment</button></div>
   </article>`
  }
  return `<div class="wrap visits-body">
@@ -43,7 +43,7 @@ function myVisits(member,c,now){
     ${upcoming.length?`<div class="eyebrow">Next appointment</div>${card(upcoming[0])}`:'<p>No upcoming appointments on your account.</p><a class="primary" href="#availability">Find an opening '+icon('arrow-right')+'</a>'}
     ${upcoming.length>1?`<h3 class="more-visits">Later appointments</h3>${upcoming.slice(1).map(card).join('')}`:''}
    </div><aside class="visit-sidebar">
-    ${upcoming.length?`<h3>Changing your appointment</h3><p>${esc(c.policies[0])} Requests open a text to Aniyah. Your time stays booked until she confirms the change.</p><a class="line-link" href="#availability">Check availability ${icon('arrow-right')}</a>`:''}
+    ${upcoming.length?`<h3>Changing your appointment</h3><p>${esc(c.policies[0])} Your current time stays booked until you confirm a change. Text Aniyah for help with short notice.</p><a class="line-link" href="#availability">Check availability ${icon('arrow-right')}</a>`:''}
     <h3>Booked as a guest?</h3><p>Use your private booking link or <a href="${sms(c.phone,'Hi Aniyah! Can you link my guest appointment to my Nailed account?')}">text Aniyah to link your visit</a>.</p>
     ${previous.length?`<details class="member-past"><summary>Past & canceled (${previous.length})</summary>${previous.map(b=>`<div class="past-visit" data-appointment="${esc(b.id)}"><b>${b.status==='Canceled'?'Canceled':b.status==='Completed'?'Completed':'Past'}</b>${summary(b)}${b.status==='Canceled'?'<a class="line-link" href="#availability">Find a new time '+icon('arrow-right')+'</a>':''}</div>`).join('')}</details>`:''}
     <button class="line-link" data-account>My account & rewards ${icon('chevron-right')}</button>

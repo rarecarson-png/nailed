@@ -1,3 +1,6 @@
+import {enableGuestLink,visitOptions,editVisit} from '../lib/guest.js'
+import {recipient,mailboxStatus,startMailbox,requestCode,confirmMailbox,stopMailbox} from '../lib/mailbox.js'
+import {queueMail,mailForChange,sendQueued,retryMail} from '../lib/booking-mail.js'
 import {stamp,preferences,authenticate,memberFor,memberLifetime,requireMember,profile,rosterMember,issueReset,cancelReset,linkVisit,provisionClient,revokeInvitation,attachMember,subscribeClient,logoutMember} from '../lib/members.js'
 import {read,update,getPortrait} from '../lib/storage.js'
 import {saveSettings} from '../lib/portrait.js'
@@ -45,11 +48,11 @@ export default async function handler(req,res){
        if(!isAdmin(db,s))return send({auth:false,setup:!db.account})
        const {messaging,registered}=adminPushState(db)
        return send({...publicData(db),cards:Object.fromEntries(Object.entries(db.cards||{}).map(([p,x])=>[p,x.count])),
-         auth:true,messaging,vapid:pushKeys().publicKey,hiddenClients:db.hiddenClients||{},
+         auth:true,mailbox:mailboxStatus(db),messaging,vapid:pushKeys().publicKey,hiddenClients:db.hiddenClients||{},
          members:(db.members||[]).map(m=>({...rosterMember(db,m),notifications:registered.get(m.id)??null})),
          bookings:db.bookings.map(({lookup,origin,...b})=>({...b,pushActive:!!b.memberId&&registered.has(b.memberId)}))})
      }
-     return send(publicData(db))
+     return send({...publicData(db),emailEnabled:!!db.mail})
    }
    check(req.method==='POST','Method unavailable.',405)
    check(req.headers['content-type']?.split(';')[0]==='application/json'&&req.headers['x-nailed']==='1'&&(!req.headers.origin||new URL(req.headers.origin).host===req.headers.host),'Use the studio website.',403)
@@ -95,14 +98,50 @@ export default async function handler(req,res){
      res.setHeader('Set-Cookie',[cookie('nailed_session',session,lifetime),cookie('nailed_proof','',0)])
      return send({ok:true,...payload})
    }
-   if(f.action==='book'){
-     const {b,secret,devices}=await update(db=>{
-       const result=book(db,f,ip)
-       attachMember(db,result.b,f,client)
-       return result
+   if(f.action==='startMailbox'||f.action==='confirmMailbox'||f.action==='stopMailbox'){
+     const result=await update(db=>{
+       requireAdmin(db,s)
+       if(f.action==='startMailbox')return startMailbox(db)
+       if(f.action==='stopMailbox')return stopMailbox(db)
+       return confirmMailbox(db,f.code)
      })
-     if(devices.length)await Promise.all([notify(devices,bookingAlert(b)).catch(()=>{}),planAfterSave([b])])
-     return send({receipt:receipt(b),secret},201)
+     check(result,'Check the six-digit code in the sending inbox.',422)
+     return send(result)
+   }
+   if(f.action==='mailboxCode')return send(await requestCode(update,db=>requireAdmin(db,s),f))
+   if(f.action==='retryMail'){
+     const {db}=await read()
+     requireAdmin(db,s)
+     await retryMail(db,true)
+     const current=(await read()).db
+     requireAdmin(current,s)
+     return send(mailboxStatus(current))
+   }
+   if(f.action==='book'){
+     const {b,secret,devices,mail}=await update(db=>{
+       const {b,devices}=book(db,f,ip)
+       attachMember(db,b,f,client)
+       if(db.mail){
+         check(f.email!==undefined,'Please reload to add an email for this booking.',409)
+         b.email=recipient(f.email)
+         check(db.bookings.filter(x=>x.email?.toLowerCase()===b.email.toLowerCase()&&x.created>Date.now()-3600000).length<=4,'Text Aniyah for help booking another appointment.',429)
+       }
+       return {b,devices,secret:enableGuestLink(db,b),mail:queueMail(db,b,'requested')}
+     })
+     const [emailed]=await Promise.all([sendQueued(mail),devices.length&&notify(devices,bookingAlert(b)).catch(()=>{}),devices.length&&planAfterSave([b])])
+     return send({receipt:receipt(b),secret,emailed},201)
+   }
+   if(f.action==='visitOptions'){
+     const {db}=await read()
+     return send(visitOptions(db,f,memberFor(db,client)))
+   }
+   if(f.action==='editVisit'){
+     const {b,reminders,devices,alert,mail}=await update(db=>{
+       const result=editVisit(db,f,memberFor(db,client))
+       return {...result,mail:queueMail(db,result.b,f.intent==='cancel'?'canceled':'rescheduled',true)}
+     })
+     const [emailed]=await Promise.all([sendQueued(mail),devices.length&&notify(devices,alert).catch(()=>{}),planAfterSave(reminders)])
+     return send({receipt:receipt(b),emailed})
    }
    if(f.action==='lookup'){
      const {db}=await read()
@@ -156,10 +195,13 @@ export default async function handler(req,res){
    if(f.action==='archiveVisit'||f.action==='amend'){
      const result=await update(db=>{
        requireAdmin(db,s)
-       return changeVisit(db,f)
+       const b=db.bookings.find(x=>x.id===f.id)
+       const before={status:b?.status,phone:b?.phone}
+       const result=changeVisit(db,f)
+       return {...result,mail:mailForChange(db,b,before,result.contact)}
      })
-     const [contact]=await Promise.all([notifyChange(result),planAfterSave(result.reminders)])
-     return send({ok:true,contact})
+     const [contact,,emailed]=await Promise.all([notifyChange(result),planAfterSave(result.reminders),sendQueued(result.mail)])
+     return send({ok:true,contact,emailed})
    }
    const reminders=await update(db=>{
      requireAdmin(db,s)

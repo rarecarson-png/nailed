@@ -1,3 +1,4 @@
+import {emailSettings} from './mail-settings.js'
 import {notifications,standalone} from './notifications.js'
 import {clients,contact,notes,listItem,clearRecent,clientFilter,pushCheck} from './clients.js'
 import {notificationsPage} from './send.js'
@@ -14,6 +15,7 @@ $('#logout').innerHTML=icon('log-out')
 const tabs=['Schedule','Clients','Prices','Hours','Settings','Pop-ups','Notifications'],icons=['calendar-days','users','gem','clock','settings','message-circle','bell']
 const panel=$('#panel')
 let state,c,tab=0,date,month,mode='Upcoming',draft,dirty=false
+let openMail=location.hash==='#email'
 let requestedVisit=location.hash.match(/^#visit=([a-f0-9-]{36})$/i)?.[1]
 if(requestedVisit)history.replaceState(null,'',location.pathname+location.search)
 const alerts=notifications({admin:true,signedIn:()=>!!state,key:()=>state?.vapid})
@@ -92,11 +94,18 @@ async function load(silent=false){
  if(!next.auth){state=null;c=null;return signin(next.setup)}
  if(silent&&(tab>0||modal.open||dirty||changingClient||document.activeElement?.id==='search'))return
  state=next;c=state.config
+ if(openMail)tab=4
  state.bookings.sort((a,b)=>a.date.localeCompare(b.date)||a.start-b.start)
  date??=state.now.today;month??=monthOf(date)
  $('#alerts').classList.remove('hide')
  $('#logout').classList.remove('hide')
  render()
+ if(openMail){
+   openMail=false
+   history.replaceState(null,'',location.pathname+location.search)
+   $('#mailSettings').scrollIntoView({block:'center'})
+   return
+ }
  if(requestedVisit){
    const id=requestedVisit
    requestedVisit=null
@@ -170,8 +179,9 @@ function changeHint(b){
  return b.pushActive?'Nailed will send a push notification and prepare a text for you.':'Push is off for this visit. You’ll have a text ready to send.'
 }
 async function showSaved(result,msg){
+ if(result.emailed===false)toast('Saved. Check pending emails in Settings.')
  if(result.contact)showChangeDraft(result.contact)
- else toast(msg)
+ else if(result.emailed!==false)toast(msg)
  await load().catch(()=>toast('Saved. Refresh to see the latest schedule.'))
 }
 let changingClient=false
@@ -264,7 +274,7 @@ function addVisit(){
 function visit(id){
  const b=state.bookings.find(b=>b.id===id)
  const match=active(b)&&!b.memberId&&state.members?.find(m=>m.phone===b.phone)
- show(`<div class="eyebrow">${b.status} · ${id.slice(0,8)}</div><h2>${esc(b.name)}${pushCheck(b.pushActive)}</h2>${contact(b.phone,b)}${summary(b)}${notes(b)}
+ show(`<div class="eyebrow">${b.status} · ${id.slice(0,8)}</div><h2>${esc(b.name)}${pushCheck(b.pushActive)}</h2>${contact(b.phone,b)}${b.email?'<p class="hint">'+esc(b.email)+'</p>':''}${summary(b)}${notes(b)}
  ${b.archived?`<button class="secondary" data-archive="${b.id}">Return record to schedule</button>`:`
  ${b.status==='Pending'?`<button class="primary" data-status="Confirmed">Confirm ${money(b.deposit)} deposit & booking</button>`:''}
  ${b.status==='Confirmed'?'<button class="primary" data-status="Completed">Mark completed</button><button class="secondary" data-status="Pending">Return to pending</button>':''}
@@ -373,6 +383,7 @@ function settings(keep=false){
    body=`<h2>Studio settings</h2>
    <div class="box alert-settings"><h3>Booking notifications</h3><p>Get new booking requests and two reminders for each pending or confirmed visit. The first comes at the appointment time the day before. The second comes one hour before the visit. All times are Eastern. Client names may appear on your lock screen.</p>
    ${alerts.button()}${standalone()?'':'<button type="button" class="line-link" data-alerts>'+icon('smartphone')+' Add to Home Screen</button>'}</div>
+   <div id="mailSettings" class="box"></div>
    <div class="box about-editor"><h3>About Aniyah</h3>
    <p>Edit the Meet Aniyah section on your client page. Leave a blank line between paragraphs.</p>
    ${input('Heading','about.heading','text','maxlength="60"')}
@@ -398,6 +409,7 @@ function settings(keep=false){
  }
  let photo
  if(tab===4){
+   emailSettings(state,$('#mailSettings'))
    const checkDirty=()=>{if(form.isConnected)dirty=photo.value!==undefined||JSON.stringify(draft)!==JSON.stringify(c)}
    photo=portraitEditor(form,c.about,checkDirty)
    $('#editPortrait').onclick=()=>{
