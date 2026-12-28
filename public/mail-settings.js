@@ -27,7 +27,10 @@ export function emailSettings(state,element){
    btn.disabled=true
    try{await fn()}catch(err){
      const hint=modal.querySelector('[data-mail-error]')
-     if(modal.open&&hint)hint.textContent=err.message
+     if(modal.open&&hint){
+       hint.textContent=err.message
+       hint.scrollIntoView({block:'nearest'})
+     }
      else toast(err.message)
    }finally{btn.disabled=false}
  }
@@ -50,34 +53,57 @@ export function emailSettings(state,element){
    setup(script)
  }
  function setup(script){
+   const saved=state.mailbox.url||''
+   const instructions=`<button type="button" class="secondary" data-copy-script>${icon('copy')} ${script?'Copy private script':'Copy current script'}</button>
+   <textarea hidden readonly aria-label="Private Google script" rows="4"></textarea>
+   <p style="margin:8px 0 16px">Keep the script private. It contains your sender key.</p>
+   <details class="mail-instructions" ${script?'open':''}><summary>Set up or update the Google web app</summary>
+   <p>Open <a class="line-link" href="https://script.google.com/home" target="_blank" rel="noopener noreferrer">Google Apps Script ${icon('arrow-up-right')}</a> in your business Gmail.</p>
+   <p><b>First setup</b> · Choose New project. Replace the sample code, save, then choose Deploy → New deployment → Select type → Web app.</p>
+   <p><b>Existing project</b> · If you replaced the script, save it and choose Deploy → Manage deployments → Edit → New version.</p>
+   <p>Set <b>Execute as</b> to <b>Me</b> and <b>Who has access</b> to <b>Anyone</b>. Nailed signs each request. Deploy, review the permissions and paste the Web app URL ending in <b>/exec</b> into Nailed.</p>
+   </details>`
    show(`<div class="eyebrow">Gmail · 1 of 2</div><h2>Link your sender</h2>
-   ${script?`<p>1. Copy the private script. It contains a unique key. Keep it in your Google account and don’t share it.</p>
-   <button class="secondary" data-copy-script>${icon('copy')} Copy private script</button>
-   <textarea hidden readonly aria-label="Private Google script" rows="4"></textarea>`:'<p>Continue with the script you copied earlier.</p>'}
-   <p class="summary">2. Open <a class="line-link" href="https://script.google.com/home" target="_blank" rel="noopener noreferrer">Google Apps Script ${icon('arrow-up-right')}</a> in your business Gmail. Select <b>New project</b>. Replace the sample code with the script and save.<br><br>
-   3. Choose <strong>Deploy → New deployment → Select type → Web app</strong>. Execute as <b>Me</b>, allow access to <b>Anyone</b> and deploy. Only signed Nailed requests can send email. Review Google’s permissions before approving.<br><br>
-   4. Copy the <b>Web app URL</b> into the field below. We’ll email a code to the owner of the script.</p>
-   <label>Web app URL<input type="url" id="mailUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></label>
+   <p>${script?'Copy the private script into your business Google account.':'If you already deployed your script, use its web app URL here. You can copy the same script again below.'}</p>
+   ${script?instructions:''}
+   <label>Web app URL<input type="url" id="mailUrl" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(saved)}" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
    <button class="primary" data-code>Email my code</button>${hint}
-   <button type="button" class="line-link" style="margin-top:16px" data-restart>Start over with a new script</button>`)
-   if(script)button('[data-copy-script]',async()=>{
+   ${script?'':instructions}
+   <details style="margin-top:16px"><summary>Replace the sender key</summary>
+   <p>Only replace the key if someone else saw your private script. You’ll need to update your Google deployment.</p>
+   <button type="button" class="line-link" data-restart>Replace key and script</button></details>`)
+   button('[data-copy-script]',async()=>{
+     if(!script)script=(await api({action:'startMailbox'})).script
      try{await navigator.clipboard.writeText(script);modal.querySelector('[data-copy-script]').textContent='Copied · Paste in Google Apps Script'}
      catch{const area=modal.querySelector('textarea');area.hidden=false;area.value=script;area.select();toast('Copy the selected script')}
    })
    button('[data-code]',async()=>{
-     state.mailbox=await api({action:'mailboxCode',url:modal.querySelector('#mailUrl').value})
-     render()
-     verifyCode()
+     const url=modal.querySelector('#mailUrl').value.trim()
+     state.mailbox.url=url
+     const btn=modal.querySelector('[data-code]')
+     btn.textContent='Checking Google…'
+     modal.querySelector('[data-mail-error]').textContent=''
+     try{
+       state.mailbox=await api({action:'mailboxCode',url})
+       render()
+       verifyCode()
+     }finally{btn.textContent='Email my code'}
    })
-   button('[data-restart]',begin)
+   button('[data-restart]',async()=>{
+     if(!confirm('Replace the key? Your current Google script will stop working.'))return
+     const {script}=await api({action:'startMailbox',replace:true})
+     state.mailbox={pending:true}
+     render()
+     setup(script)
+   })
  }
  function verifyCode(){
    show(`<div class="eyebrow">Gmail · 2 of 2</div><h2>Verify your inbox</h2>
     <p>We sent a six-digit code to <b style="overflow-wrap:anywhere">${esc(state.mailbox.verify)}</b>. Only continue if this is the inbox you want for client emails and studio copies.</p>
     <label>Verification code<input id="mailCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 digits"></label>
     <button class="primary" data-verify>Verify & turn on emails</button>${hint}
-    <button class="line-link" style="margin-top:16px" data-restart>Change sender or start over</button>`)
-   button('[data-restart]',begin)
+    <button class="line-link" style="margin-top:16px" data-restart>Get a new code or change URL</button>`)
+   button('[data-restart]',()=>setup())
    button('[data-verify]',async()=>{
      state.mailbox=await api({action:'confirmMailbox',code:modal.querySelector('#mailCode').value.trim()})
      render()

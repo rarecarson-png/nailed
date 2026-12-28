@@ -101,7 +101,7 @@ export default async function handler(req,res){
    if(f.action==='startMailbox'||f.action==='confirmMailbox'||f.action==='stopMailbox'){
      const result=await update(db=>{
        requireAdmin(db,s)
-       if(f.action==='startMailbox')return startMailbox(db)
+       if(f.action==='startMailbox')return startMailbox(db,f.replace===true)
        if(f.action==='stopMailbox')return stopMailbox(db)
        return confirmMailbox(db,f.code)
      })

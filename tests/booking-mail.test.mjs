@@ -136,7 +136,7 @@ test('Mock Google sender validates requests, works through Google response redir
    Session:{getEffectiveUser:()=>({getEmail:()=>db.mail.owner})},
    PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k],getProperties:()=>props,setProperty:(k,v)=>props[k]=v})},
    Utilities:{Charset:{},base64Encode:b=>b.toString('base64'),computeHmacSha256Signature:(s,key)=>createHmac('sha256',key).update(s).digest(),newBlob:s=>s},
-   MailApp:{getRemainingDailyQuota:()=>99,sendEmail:m=>sent.push(m)}
+   MailApp:{getRemainingDailyQuota:()=>99,sendEmail:(m,subject,body)=>sent.push(subject?{to:m,subject,body}:m)}
  })
  let answer
  const fake=async(address,options)=>{
@@ -157,6 +157,11 @@ test('Mock Google sender validates requests, works through Google response redir
  assert.deepEqual(sent.map(x=>x.to),[b.email,db.mail.owner])
  assert.equal(sent[0].name,'Nailed by Niyah')
  assert.equal(sent[0].attachments.length,1)
+ const verify={id:'verification',code:'123456'}
+ assert.equal(await relay({key,url},verify,fake),db.mail.owner)
+ assert.equal(sent[2].to,db.mail.owner)
+ assert.match(sent[2].body,/123456/)
+ assert.equal(sent.length,3)
  await assert.rejects(relay({...db.mail,url:'https://example.org/exec'},payload,fake))
 })
 test('Client cancel returns an applied discount once and releases the slot without changing deposit history',()=>{
@@ -190,4 +195,85 @@ test('Timed-out codes and too many wrong codes leave sending off',()=>{
  Object.assign(db.mailSetup,{proof:'invalid',until:0})
  assert.throws(()=>confirmMailbox(db,'123456'))
  assert(!db.mail)
+})
+
+test('Resuming a deployment and resending a code retain the same key and expire the old proof',async()=>{
+ const db=initial(),update=op=>op(db),authorize=()=>{}
+ const {script}=startMailbox(db)
+ const key=db.mailSetup.key
+ db.mailSetup.until=Date.now()-500
+ assert.equal(startMailbox(db).script,script)
+ let first
+ const post=async(setup,message)=>{
+   assert.equal(setup.key,key)
+   assert.equal(setup.url,url)
+   first=message.code
+   return 'owner@example.org'
+ }
+ await requestCode(update,authorize,{url:url+'/'},post)
+ assert.equal(mailboxStatus(db).url,url)
+ assert.equal(mailboxStatus(db).verify,'owner@example.org')
+ await assert.rejects(requestCode(update,authorize,{url},post),{status:429})
+ db.mailSetup.until=0
+ assert(!mailboxStatus(db).verify)
+ assert.throws(()=>confirmMailbox(db,first),/expired/)
+ db.mailSetup.sent=0
+ await assert.rejects(requestCode(update,authorize,{url},async()=>{throw Error('private')}),/couldn’t reach Google/)
+ assert.equal(db.mailSetup.key,key)
+ assert.throws(()=>confirmMailbox(db,first),/expired/)
+ assert(!db.mail)
+ assert.notEqual(startMailbox(db,true).script,script)
+ assert(!mailboxStatus(db).url)
+ assert(!JSON.stringify(mailboxStatus(db)).includes(db.mailSetup.key))
+})
+test('Setup diagnoses access, wrong versions, quota and old scripts without forwarding secrets or leaking Google responses',async()=>{
+ for(const [response,expected] of [
+   [Response.redirect('https://accounts.google.com/login'),/sign-in/],
+   [Response.redirect('https://example.org/steal'),/didn’t return/],
+   [new Response('secret',{status:403}),/Who has access/],
+   [new Response('secret',{status:404}),/active Web app URL/],
+   [new Response('secret',{status:502}),/taking too long/],
+   [new Response('<html>secret</html>'),/New version/],
+   [Response.json({reason:'key'}),/different key/],
+   [Response.json({reason:'permission'}),/email permission/],
+   [Response.json({reason:'owner'}),/identify the sender/],
+   [Response.json({quota:true}),/email limit/],
+   [Response.json({}),/did not accept/],
+ ]){
+   const db=initial()
+   startMailbox(db)
+   let calls=0
+   const send=async(address,opts)=>{
+     assert.equal(address,url)
+     assert.equal(opts.method,'POST')
+     const message=JSON.parse(JSON.parse(opts.body).body)
+     if(++calls===2){
+       assert.deepEqual(message.messages,[])
+       assert(!message.code)
+       return Response.json({})
+     }
+     return response
+   }
+   await assert.rejects(requestCode(op=>op(db),()=>{},{url},(s,m)=>relay(s,m,send)),e=>{
+     assert.equal(e.status,422)
+     assert(!e.message.includes('secret')&&!e.message.includes(url)&&!e.message.includes(db.mailSetup.key))
+     return expected.test(e.message)
+   })
+   assert.equal(calls,expected.source==='did not accept'?2:1)
+   assert(!db.mail&&!db.mailSetup.proof)
+ }
+})
+test('An older sender accepting an empty batch can identify mail permission errors without sending twice',async()=>{
+ const db=initial()
+ startMailbox(db)
+ let codes=0
+ const send=async(address,opts)=>{
+   const message=JSON.parse(JSON.parse(opts.body).body)
+   if(message.code){codes++;return Response.json({})}
+   assert.deepEqual(message.messages,[])
+   return Response.json({id:message.id,ok:true,owner:'studio@example.org'})
+ }
+ await assert.rejects(requestCode(op=>op(db),()=>{},{url},(s,m)=>relay(s,m,send)),/email permission/)
+ assert.equal(codes,1)
+ assert(!db.mail&&!db.mailSetup.proof)
 })
