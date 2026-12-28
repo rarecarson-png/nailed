@@ -15,6 +15,43 @@ test('campus travel, design ranges and soak-off stack',()=>{
  const q=quote(startConfig,{...f,cat:2,remove:true,design:2})
  assert.deepEqual([q.price,q.max,q.mins],[115,120,280])
 })
+test('Tier 4 can be renamed privately, published and hidden without repricing a booked set',()=>{
+ const db=initial()
+ db.config.designs[2].max=35
+ const original=structuredClone(db.config.designs)
+ const save=tier=>{
+   const next=structuredClone(db.config)
+   next.designs[4]=tier
+   db.config=validateConfig(next,db.config,db.bookings)
+ }
+ const blank={name:'Couture',price:'',max:'',mins:''}
+ save(blank)
+ assert.deepEqual(publicData(db).config.designs,original)
+ const request=()=>({...f,design:4,revision:db.config.revision})
+ assert.equal(quote(db.config,request()),null)
+ assert.throws(()=>book(db,request(),'client',now))
+ assert.throws(()=>book(db,request(),'admin',now,true))
+ save({name:'Signature',price:55,max:75,mins:90})
+ assert.equal(publicData(db).config.designs[4].name,'Signature')
+ const visit=book(db,request(),'client',now).b
+ assert.deepEqual([visit.detail,visit.price,visit.max,visit.mins],['Long · Signature',125,145,270])
+ const legacy=structuredClone(db.config)
+ legacy.designs.pop()
+ db.config=validateConfig(legacy,db.config,db.bookings)
+ assert.equal(db.config.designs[4].price,55)
+ save(blank)
+ assert.deepEqual(publicData(db).config.designs,original)
+ assert.equal(quote(db.config,request()),null)
+ assert.deepEqual([visit.detail,visit.price,visit.max,visit.mins],['Long · Signature',125,145,270])
+})
+test('Tier 4 rejects invalid names, partial prices, reversed ranges and invalid time',()=>{
+ const db=initial()
+ for(const bad of [{name:'   '},{price:''},{max:49},{mins:0},{mins:301},{mins:''},{price:-1},{price:0}]){
+   const draft=structuredClone(db.config)
+   draft.designs.push({name:'Couture',price:50,max:65,mins:80,...bad})
+   assert.throws(()=>validateConfig(draft,db.config,[]),/Tier 4/)
+ }
+})
 test('pending, confirmed, adjacent and canceled visits',()=>{
  const db=initial()
  const b=book(db,f,'test',now).b

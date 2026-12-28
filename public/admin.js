@@ -7,7 +7,7 @@ import {availability} from './availability.js'
 import {portraitEditor,portraitSettings} from './portrait-editor.js'
 import {rangeLabel} from './hours.js'
 import {aboutContent,announcement,$,api,modal,show,esc,icon,logo,toast,sms,summary,monthOf,moveMonth,calendar} from './ui.js'
-import {hoursOn,categories,options,quote,useLength,useArt,useRemoval,dateLabel,duration,formatted,money,time,slots} from './model.js'
+import {hoursOn,categories,options,quote,bookableDesigns,useLength,useArt,useRemoval,dateLabel,duration,formatted,money,time,slots} from './model.js'
 $('#logo').innerHTML=logo.replace('href="/"','href="/admin"').replace('/icon.svg','/admin-icon.svg')
 $('#alerts').innerHTML=icon('bell')+' <span class="full">Booking alerts</span>'
 $('#alerts').ariaLabel='Booking alerts'
@@ -17,6 +17,7 @@ const panel=$('#panel')
 let state,c,tab=0,date,month,mode='Upcoming',draft,dirty=false
 const checkSender=new URLSearchParams(location.search).get('setup')==='gmail-check'
 let openMail=checkSender||location.hash==='#email'
+let openTier=location.hash==='#tier-4'
 let requestedVisit=location.hash.match(/^#visit=([a-f0-9-]{36})$/i)?.[1]
 if(requestedVisit)history.replaceState(null,'',location.pathname+location.search)
 const alerts=notifications({admin:true,signedIn:()=>!!state,key:()=>state?.vapid})
@@ -96,11 +97,20 @@ async function load(silent=false){
  if(silent&&(tab>0||modal.open||dirty||changingClient||document.activeElement?.id==='search'))return
  state=next;c=state.config
  if(openMail)tab=4
+ else if(openTier)tab=2
  state.bookings.sort((a,b)=>a.date.localeCompare(b.date)||a.start-b.start)
  date??=state.now.today;month??=monthOf(date)
  $('#alerts').classList.remove('hide')
  $('#logout').classList.remove('hide')
  render()
+ if(openTier&&tab===2){
+   openTier=false
+   history.replaceState(null,'',location.pathname+location.search)
+   const name=$('[data-key="designs.4.name"]')
+   name.closest('details').open=true
+   name.scrollIntoView({block:'center',behavior:'instant'})
+   return
+ }
  if(openMail){
    openMail=false
    const url=new URL(location.href)
@@ -255,7 +265,7 @@ function addVisit(){
  const pick=(name,key,choices)=>`<label>${name}<select id="${key}">${choices.map((x,i)=>`<option value="${i}">${esc(x.name)}</option>`).join('')}</select></label>`
  $('#service').onchange=()=>{
    const s=c.services.find(x=>x.id===$('#service').value)
-   $('#options').innerHTML=(useLength(s)?pick('Length','length',c.lengths):'')+(useArt(s)?pick('Nail art','design',c.designs):'')+(c.removal.active&&useRemoval(s)?'<label class="check"><input id="remove" type="checkbox">Add soak-off</label>':'')
+   $('#options').innerHTML=(useLength(s)?pick('Length','length',c.lengths):'')+(useArt(s)?pick('Nail art','design',bookableDesigns(c)):'')+(c.removal.active&&useRemoval(s)?'<label class="check"><input id="remove" type="checkbox">Add soak-off</label>':'')
    calc()
  }
  $('#options').onchange=calc
@@ -371,11 +381,13 @@ function settings(keep=false){
  if(!keep){draft=structuredClone(c);removed=[]}
  let body=''
  if(tab===2){
+   draft.designs[4]??={name:'Couture',price:'',max:'',mins:''}
    body=priceEditor()
    body+=`<details><summary>Length upgrades</summary><p>The extension price and time already cover short sets. Add these amounts to the base.</p>${draft.lengths.slice(1).map((l,i)=>'<h3>'+l.name+'</h3>'+pair('lengths.'+(i+1))).join('')}</details>`
    body+='<details><summary>Nail art tiers</summary>'+draft.designs.slice(1).map((d,i)=>{
     const k='designs.'+(i+1)
-    return input('Tier '+(i+1),k+'.name','text','maxlength="40"')+'<div class="rate">'+input('Min ($)',k+'.price')+input('Max ($)',k+'.max')+input('Minutes',k+'.mins')+'</div>'
+    const row=input('Tier '+(i+1),k+'.name','text','maxlength="40"')+'<div class="rate">'+input('Min ($)',k+'.price')+input('Max ($)',k+'.max')+input('Minutes',k+'.mins')+'</div>'
+    return i===3?row+'<p id="tierHint" role="status"></p>':row
    }).join('')+'</details>'
    body+='<details><summary>Campus & soak-off</summary>'+enabled('travel','Offer Winthrop visits')+pair('travel')+enabled('removal','Offer soak-offs')+pair('removal')+'</details>'
  }else if(tab===5){
@@ -402,6 +414,22 @@ function settings(keep=false){
  panel.innerHTML='<form class="settings"><div class="edit-fields">'+body+'</div><div class="save"><p class="error" role="alert"></p><button type="submit" class="primary wide">'+icon('save')+' Save changes</button></div></form>'
  const form=$('.settings')
  form.addEventListener('invalid',e=>{const details=e.target.closest('details');if(details)details.open=true},true)
+ if(tab===2){
+   const rates=[...form.querySelectorAll('[data-key^="designs.4."][type=number]')]
+   const [min,max,minutes]=rates
+   min.min=minutes.min=1
+   minutes.max=300
+   const updateTier=()=>{
+     const filled=rates.filter(x=>x.value!=='').length
+     for(const x of rates)x.required=filled>0
+     max.min=min.value||1
+     $('#tierHint').textContent=!filled?'Hidden from clients. Enter both prices and extra minutes, then save to offer Tier 4.':
+       rates.every(x=>x.validity.valid)?'Clients can book Tier 4 after you save. Clear all three numbers to hide it.':
+       'Enter both prices and 1–300 extra minutes. The maximum must equal or exceed the minimum.'
+   }
+   rates.forEach(x=>x.addEventListener('input',updateTier))
+   updateTier()
+ }
  for(const x of form.querySelectorAll('[data-key^="announcements."]'))x.required=false
  form.oninput=e=>{
   const t=e.target,k=t.dataset.key

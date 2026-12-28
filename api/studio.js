@@ -47,7 +47,7 @@ export default async function handler(req,res){
      if(new URL(req.url,'https://local').searchParams.has('admin')){
        if(!isAdmin(db,s))return send({auth:false,setup:!db.account})
        const {messaging,registered}=adminPushState(db)
-       return send({...publicData(db),cards:Object.fromEntries(Object.entries(db.cards||{}).map(([p,x])=>[p,x.count])),
+       return send({...publicData(db),config:db.config,cards:Object.fromEntries(Object.entries(db.cards||{}).map(([p,x])=>[p,x.count])),
          auth:true,mailbox:mailboxStatus(db),messaging,vapid:pushKeys().publicKey,hiddenClients:db.hiddenClients||{},
          members:(db.members||[]).map(m=>({...rosterMember(db,m),notifications:registered.get(m.id)??null})),
          bookings:db.bookings.map(({lookup,origin,...b})=>({...b,pushActive:!!b.memberId&&registered.has(b.memberId)}))})

@@ -47,10 +47,15 @@ export function options(c,cat){
 export const useLength=s=>s.lengths??(s.group===0)
 export const useArt=s=>s.art??(s.group!==3)
 export const useRemoval=s=>s.removal??(s.id!=='fill')
+// Only the last tier can be a draft. Keep the other booking indexes stable.
+export function bookableDesigns(c){
+ const tier=c.designs[4]
+ return tier&&![tier.price,tier.max,tier.mins].every(Number.isInteger)?c.designs.slice(0,4):c.designs
+}
 export function quote(c,f){
  const s=options(c,f.cat).find(x=>x.id===f.service)
  if(!s) return null
- const length=c.lengths[f.length], design=c.designs[f.design]
+ const length=c.lengths[f.length], design=bookableDesigns(c)[f.design]
  if(!Number.isInteger(f.length)||!Number.isInteger(f.design)||!length||!design||typeof f.remove!=='boolean')return null
  if((!useLength(s)&&f.length)||(!useArt(s)&&f.design)||(f.remove&&(!c.removal.active||!useRemoval(s))))return null
  const add=[length,design]
@@ -98,5 +103,6 @@ export function splitVisits(appointments,now=clock()){
 }
 export function publicData(db){
  const now=clock()
- return {now,config:db.config,busy:db.bookings.filter(b=>b.status!=='Canceled'&&b.date>=now.today).map(({date,start,mins})=>({date,start,mins}))}
+ const config={...db.config,designs:bookableDesigns(db.config)}
+ return {now,config,busy:db.bookings.filter(b=>b.status!=='Canceled'&&b.date>=now.today).map(({date,start,mins})=>({date,start,mins}))}
 }
