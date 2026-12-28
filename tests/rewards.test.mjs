@@ -32,8 +32,8 @@ test('only new signups count toward consecutive referral rewards',async()=>{
    const f={...join,phone:'202555010'+i,ref:m.code}
    const auth=await authenticate(db,f,'friend-'+i)
    const friend=memberFor(db,auth.session)
-   assert.equal(friend.coupons.length,1)
-   assert.equal(friend.coupons[0].type,'welcome')
+   assert.deepEqual(friend.coupons,[])
+   assert.equal(friend.inviter,m.id)
    assert.equal(await authenticate(db,f,'friend-'+i),null)
    assert.equal(m.coupons.length,Math.floor((i+1)/5))
  }
@@ -78,7 +78,7 @@ test('stars reset at 6 and 12 and cannot be duplicated by a stale admin tab',()=
 })
 test('discounts cover the service and art range only and never change the deposit',()=>{
  const q={price:60,max:80,deposit:15}
- for(const [type,price,max] of [['welcome',52.5,69.5],['referral',47.5,62.5],['loyalty',52.5,69.5]]){
+ for(const [type,price,max] of [['referral',47.5,62.5],['loyalty',52.5,69.5]]){
    const result=discount(q,{type},10)
    assert.deepEqual([result.price,result.max,result.deposit],[price,max,15])
  }
@@ -118,43 +118,38 @@ test('deposit checkbox confirms or reopens pending, cancellation keeps payment h
  }
 })
 
-test('friend discount applies automatically on first booking and restores on cancellation',()=>{
- const db=initial(),m=account(),welcome={id:'intro',type:'welcome'}
- m.coupons.push({id:'stars',type:'loyalty'},welcome)
+test('a first booking uses the full set price even with an unused legacy friend coupon',()=>{
+ const db=initial(),m=account(),intro={id:'intro',type:'welcome'}
  db.members=[m]
- const first={...visit},f={member:true}
- assert.equal(profile(db,m,session).member.coupons[0].type,'welcome')
- db.bookings.push(first)
- attachMember(db,first,f,session)
- assert.deepEqual([first.price,first.max,first.discount,receipt(first).discountPercent],[42.5,59.5,'welcome',15])
- assert.deepEqual(memberStats(db,m).coupons.map(x=>x.id),['stars'])
- assert.throws(()=>attachMember(db,{...visit,id:'repeat'},{...f,coupon:welcome.id},session))
- first.status='Canceled'
- rewardUpdates(db,first,'Pending')
- assert.equal(memberStats(db,m).coupons[0].type,'welcome')
- const rebook={...visit,id:'new'}
- db.bookings.push(rebook)
- attachMember(db,rebook,f,session)
- assert.equal(rebook.price,42.5)
- assert.equal(welcome.used,rebook.id)
- const second={...visit,id:'second'}
- db.bookings.push(second)
- attachMember(db,second,f,session)
- assert.equal(second.price,50)
- assert.equal(second.discount,undefined)
+ m.coupons.push(intro)
+ assert.deepEqual(profile(db,m,session).member.coupons,[])
+ const now={today:'2026-12-22',through:'2027-03-01',minutes:0}
+ const f={...join,member:true,date:'2026-12-24',start:600,service:'acrylic',cat:0,length:1,design:3,remove:true,accepted:true,revision:1}
+ const {b}=book(db,f,'test',now)
+ assert.equal(discount(b,intro),b)
+ assert.throws(()=>attachMember(db,{...b},{...f,coupon:intro.id},session),{status:409})
+ attachMember(db,b,f,session)
+ assert.deepEqual([b.price,b.max,b.deposit,b.discount,b.couponId],[110,125,15,undefined,undefined])
+ assert.equal(intro.used,undefined)
 })
-test('existing appointments block a first-visit discount even if originally booked as a guest',()=>{
- for(const previous of [{phone:ownerPhone,status:'Completed'},{phone:ownerPhone,status:'Pending'},{memberId:'unique',status:'Confirmed'}]){
-  const db=initial(),m=account()
-  db.members=[m]
-  m.coupons.push({id:'intro',type:'welcome'})
-  db.bookings.push(previous)
-  assert.deepEqual(memberStats(db,m).coupons,[])
-  assert.throws(()=>attachMember(db,{...visit},{member:true,coupon:'intro'},session))
-  const b={...visit}
-  attachMember(db,b,{member:true},session)
-  assert.equal(b.price,50)
- }
+test('retiring first-visit discounts keeps booked prices and never reissues the coupon on cancellation',()=>{
+ const db=initial(),m=account()
+ db.members=[m]
+ const b={...visit,memberId:m.id,couponId:'intro',discount:'welcome',discountPercent:15,price:42.5,max:59.5,original:50,originalMax:70}
+ db.bookings.push(b)
+ const stars={id:'stars',type:'loyalty'}
+ m.coupons.push({id:'intro',type:'welcome',used:b.id},stars)
+ const {member}=profile(db,m,session)
+ assert.deepEqual(member.appointments[0],{...receipt(b),lastChange:undefined})
+ assert.equal(member.appointments[0].price,42.5)
+ b.status='Canceled'
+ rewardUpdates(db,b,'Pending')
+ assert.deepEqual(memberStats(db,m).coupons,[stars])
+ assert.throws(()=>attachMember(db,{...visit},{member:true,coupon:'intro'},session),{status:409})
+ const rebook={...visit,id:'new'}
+ attachMember(db,rebook,{member:true,coupon:stars.id},session)
+ assert.equal(rebook.discount,'loyalty')
+ assert.equal(rebook.price,42.5)
 })
 
 test('The combined client Allow action saves both preferences with registration and includes the client in the promotion audience',()=>{
