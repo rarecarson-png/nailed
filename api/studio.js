@@ -1,5 +1,5 @@
 import {enableGuestLink,visitOptions,editVisit} from '../lib/guest.js'
-import {recipient,mailboxStatus,startMailbox,requestCode,confirmMailbox,stopMailbox} from '../lib/mailbox.js'
+import {recipient,mailboxStatus,startMailbox,checkMailbox,requestCode,confirmMailbox,stopMailbox} from '../lib/mailbox.js'
 import {queueMail,mailForChange,sendQueued,retryMail} from '../lib/booking-mail.js'
 import {stamp,preferences,authenticate,memberFor,memberLifetime,requireMember,profile,rosterMember,issueReset,cancelReset,linkVisit,provisionClient,revokeInvitation,attachMember,subscribeClient,logoutMember} from '../lib/members.js'
 import {read,update,getPortrait} from '../lib/storage.js'
@@ -107,6 +107,11 @@ export default async function handler(req,res){
      })
      check(result,'Check the six-digit code in the sending inbox.',422)
      return send(result)
+   }
+   if(f.action==='checkMailbox'){
+     const {db}=await read()
+     requireAdmin(db,s)
+     return send(await checkMailbox(db,f))
    }
    if(f.action==='mailboxCode')return send(await requestCode(update,db=>requireAdmin(db,s),f))
    if(f.action==='retryMail'){

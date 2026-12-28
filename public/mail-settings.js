@@ -67,7 +67,9 @@ export function emailSettings(state,element){
    <p>${script?'Copy the private script into your business Google account.':'If you already deployed your script, use its web app URL here. You can copy the same script again below.'}</p>
    ${script?instructions:''}
    <label>Web app URL<input type="url" id="mailUrl" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(saved)}" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
-   <button class="primary" data-code>Email my code</button>${hint}
+   <button type="button" class="secondary" data-check-mail>Check connection</button>
+   <p role="status" data-check-result style="color:#215a41"></p>${hint}
+   <button class="primary" data-code>Email my code</button>
    ${script?'':instructions}
    <details style="margin-top:16px"><summary>Replace the sender key</summary>
    <p>Only replace the key if someone else saw your private script. You’ll need to update your Google deployment.</p>
@@ -77,8 +79,30 @@ export function emailSettings(state,element){
      try{await navigator.clipboard.writeText(script);modal.querySelector('[data-copy-script]').textContent='Copied · Paste in Google Apps Script'}
      catch{const area=modal.querySelector('textarea');area.hidden=false;area.value=script;area.select();toast('Copy the selected script')}
    })
+   const field=modal.querySelector('#mailUrl'),status=modal.querySelector('[data-check-result]')
+   const checkBtn=modal.querySelector('[data-check-mail]'),codeBtn=modal.querySelector('[data-code]')
+   field.oninput=()=>{
+     status.textContent=''
+     modal.querySelector('[data-mail-error]').textContent=''
+   }
+   button('[data-check-mail]',async()=>{
+     const url=field.value.trim()
+     status.textContent=''
+     modal.querySelector('[data-mail-error]').textContent=''
+     codeBtn.disabled=field.disabled=true
+     checkBtn.textContent='Checking…'
+     try{
+       const result=await api({action:'checkMailbox',url})
+       if(result.connected)status.textContent='Script connected. Tap Email my code to verify the inbox.'
+     }finally{
+       checkBtn.textContent='Check connection'
+       codeBtn.disabled=field.disabled=false
+     }
+   })
    button('[data-code]',async()=>{
-     const url=modal.querySelector('#mailUrl').value.trim()
+     status.textContent=''
+     checkBtn.disabled=field.disabled=true
+     const url=field.value.trim()
      state.mailbox.url=url
      const btn=modal.querySelector('[data-code]')
      btn.textContent='Checking Google…'
@@ -87,7 +111,7 @@ export function emailSettings(state,element){
        state.mailbox=await api({action:'mailboxCode',url})
        render()
        verifyCode()
-     }finally{btn.textContent='Email my code'}
+     }finally{btn.textContent='Email my code';checkBtn.disabled=field.disabled=false}
    })
    button('[data-restart]',async()=>{
      if(!confirm('Replace the key? Your current Google script will stop working.'))return

@@ -15,7 +15,8 @@ $('#logout').innerHTML=icon('log-out')
 const tabs=['Schedule','Clients','Prices','Hours','Settings','Pop-ups','Notifications'],icons=['calendar-days','users','gem','clock','settings','message-circle','bell']
 const panel=$('#panel')
 let state,c,tab=0,date,month,mode='Upcoming',draft,dirty=false
-let openMail=location.hash==='#email'
+const checkSender=new URLSearchParams(location.search).get('setup')==='gmail-check'
+let openMail=checkSender||location.hash==='#email'
 let requestedVisit=location.hash.match(/^#visit=([a-f0-9-]{36})$/i)?.[1]
 if(requestedVisit)history.replaceState(null,'',location.pathname+location.search)
 const alerts=notifications({admin:true,signedIn:()=>!!state,key:()=>state?.vapid})
@@ -102,8 +103,11 @@ async function load(silent=false){
  render()
  if(openMail){
    openMail=false
-   history.replaceState(null,'',location.pathname+location.search)
+   const url=new URL(location.href)
+   if(checkSender)url.searchParams.delete('setup')
+   history.replaceState(null,'',url.pathname+url.search)
    $('#mailSettings').scrollIntoView({block:'center'})
+   if(checkSender)$('#mailSettings [data-connect]')?.click()
    return
  }
  if(requestedVisit){

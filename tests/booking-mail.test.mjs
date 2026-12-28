@@ -7,7 +7,7 @@ import {publicData} from '../public/model.js'
 import {receipt} from '../lib/rules.js'
 import {visitOptions,editVisit,enableGuestLink} from '../lib/guest.js'
 import {mailForChange,messagesFor,queueMail} from '../lib/booking-mail.js'
-import {startMailbox,confirmMailbox,stopMailbox,mailboxStatus,recipient,relay,requestCode} from '../lib/mailbox.js'
+import {startMailbox,confirmMailbox,stopMailbox,mailboxStatus,recipient,relay,checkMailbox,requestCode} from '../lib/mailbox.js'
 import {changeVisit} from '../lib/visit-updates.js'
 const now=Date.parse('2026-12-28T15:00Z')
 const url='https://script.google.com/macros/s/'+'X'.repeat(45)+'/exec'
@@ -234,6 +234,8 @@ test('Setup diagnoses access, wrong versions, quota and old scripts without forw
    [new Response('secret',{status:404}),/active Web app URL/],
    [new Response('secret',{status:502}),/taking too long/],
    [new Response('<html>secret</html>'),/New version/],
+   [new Response('<p>Script function not found: doPost</p>'),/myFunction/],
+   [new Response('Authorization is required'),/email permission/],
    [Response.json({reason:'key'}),/different key/],
    [Response.json({reason:'permission'}),/email permission/],
    [Response.json({reason:'owner'}),/identify the sender/],
@@ -276,4 +278,25 @@ test('An older sender accepting an empty batch can identify mail permission erro
  await assert.rejects(requestCode(op=>op(db),()=>{},{url},(s,m)=>relay(s,m,send)),/email permission/)
  assert.equal(codes,1)
  assert(!db.mail&&!db.mailSetup.proof)
+})
+test('An empty Google check preserves the setup and never sends mail or reveals the owner',async()=>{
+ const db=initial()
+ let called=0
+ const post=async(setup,payload)=>{
+   called++
+   assert.equal(setup.url,url)
+   assert.equal(setup.key,db.mailSetup.key)
+   assert.deepEqual(payload.messages,[])
+   assert.deepEqual(Object.keys(payload).sort(),['id','messages'])
+   return 'example@example.org'
+ }
+ await assert.rejects(checkMailbox(db,{url},post),{status:409})
+ startMailbox(db)
+ const snapshot=structuredClone(db)
+ await assert.rejects(checkMailbox(db,{url:'https://example.org/exec'},post),{status:400})
+ assert.deepEqual(await checkMailbox(db,{url,code:'bad',messages:[{to:'other@example.org'}]},post),{connected:true})
+ assert.deepEqual(db,snapshot)
+ assert.equal(called,1)
+ await assert.rejects(checkMailbox(db,{url},async()=>{throw Error('private')}),/reach Google/)
+ assert.deepEqual(db,snapshot)
 })
