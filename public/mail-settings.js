@@ -1,5 +1,9 @@
 import {api,esc,icon,modal,show,toast} from './ui.js'
 
+const googleLink=(label,url)=>`<a href="${url}" target="_blank" rel="noopener noreferrer">${label} ${icon('arrow-up-right')}</a>`
+const gmailLinks=`${googleLink('Gmail inbox','https://mail.google.com/mail/#inbox')}
+ ${googleLink('Spam folder','https://mail.google.com/mail/#spam')}`
+
 export function emailSettings(state,element){
  function render(){
    const {owner,waiting,pending,verify}=state.mailbox||{}
@@ -56,12 +60,20 @@ export function emailSettings(state,element){
    const saved=state.mailbox.url||''
    const instructions=`<button type="button" class="secondary" data-copy-script>${icon('copy')} ${script?'Copy private script':'Copy current script'}</button>
    <textarea hidden readonly aria-label="Private Google script" rows="4"></textarea>
-   <p style="margin:8px 0 16px">Keep the script private. It contains your sender key.</p>
+   <p style="margin-top:8px">Keep the script private. It contains your sender key.</p>
+   <div class="mail-links">
+     ${googleLink('Google Apps Script','https://script.google.com/home')}
+     ${gmailLinks}
+   </div>
    <details class="mail-instructions" ${script?'open':''}><summary>Set up or update the Google web app</summary>
-   <p>Open <a class="line-link" href="https://script.google.com/home" target="_blank" rel="noopener noreferrer">Google Apps Script ${icon('arrow-up-right')}</a> in your business Gmail.</p>
-   <p><b>First setup</b> · Choose New project. Replace the sample code, save, then choose Deploy → New deployment → Select type → Web app.</p>
-   <p><b>Existing project</b> · If you replaced the script, save it and choose Deploy → Manage deployments → Edit → New version.</p>
-   <p>Set <b>Execute as</b> to <b>Me</b> and <b>Who has access</b> to <b>Anyone</b>. Nailed signs each request. Deploy, review the permissions and paste the Web app URL ending in <b>/exec</b> into Nailed.</p>
+   <ol>
+     <li>Copy the script above. Open <b>Google Apps Script</b> with your business Gmail and select your Nailed project. For first setup, choose <b>New project</b>.</li>
+     <li>In <b>Code.gs</b>, select everything, including <b>myFunction</b>. Paste the copied script and save. Look for <b>function doPost(e)</b> near the top.</li>
+     <li><b>Existing web app</b> · Choose Deploy → Manage deployments. Select the active web app, click the pencil and choose Version → New version.
+       <p><b>First deployment</b> · Choose Deploy → New deployment → Select type → Web app.</p></li>
+     <li>Set <b>Execute as</b> to <b>Me</b> and <b>Who has access</b> to <b>Anyone</b>. Nailed signs each request. Click <b>Deploy</b> and review any Google permissions.</li>
+     <li>Copy the <b>Web app URL</b> ending in <b>/exec</b>. Paste it here, tap <b>Check connection</b>, then <b>Email my code</b> once connected.</li>
+   </ol>
    </details>`
    show(`<div class="eyebrow">Gmail · 1 of 2</div><h2>Link your sender</h2>
    <p>${script?'Copy the private script into your business Google account.':'If you already deployed your script, use its web app URL here. You can copy the same script again below.'}</p>
@@ -124,6 +136,8 @@ export function emailSettings(state,element){
  function verifyCode(){
    show(`<div class="eyebrow">Gmail · 2 of 2</div><h2>Verify your inbox</h2>
     <p>We sent a six-digit code to <b style="overflow-wrap:anywhere">${esc(state.mailbox.verify)}</b>. Only continue if this is the inbox you want for client emails and studio copies.</p>
+    <div class="mail-links">${gmailLinks}</div>
+    <p>Look for <b>Verify Nailed appointment emails</b>. Enter the code within 10 minutes.</p>
     <label>Verification code<input id="mailCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="6 digits"></label>
     <button class="primary" data-verify>Verify & turn on emails</button>${hint}
     <button class="line-link" style="margin-top:16px" data-restart>Get a new code or change URL</button>`)

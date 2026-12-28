@@ -394,6 +394,12 @@ header .brand b{font-weight:400}
 .change-draft .hint{font-size:13px;text-align:center}
 .change-draft .row{margin-top:18px;border-top:1px solid var(--border);padding-top:16px}
 
+.mail-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--border);border:1px solid var(--border);margin:14px 0}
+.mail-links a{display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:46px;padding:8px 12px;background:white;font-size:14px;font-weight:510}
+.mail-links a:first-child:nth-last-child(3){grid-column:1/-1}
+.mail-links a:is(:hover,:focus-visible){background:var(--paper)}
+.mail-links .icon{width:17px;height:17px}
 .mail-instructions{border-block:1px solid var(--border);padding:14px 0}
 .mail-instructions summary,.mail-instructions+details summary{cursor:pointer;font-size:14px}
-.mail-instructions p{margin:12px 0 0}
+.mail-instructions ol{padding-left:20px;margin:0;color:var(--muted);font-size:14px}
+.mail-instructions li,.mail-instructions p{margin:12px 0 0}
