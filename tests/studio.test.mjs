@@ -11,6 +11,50 @@ test('prices and time come from the server menu',()=>{
  const {b}=book(db,f,'test',now)
  assert.equal(b.price,70);assert.equal(b.mins,180)
 })
+test('Skipping nail art keeps the base quote and records only the selected options',()=>{
+ const db=initial()
+ const basic=book(db,f,'test',now).b
+ assert.deepEqual([basic.detail,basic.price,basic.max,basic.mins],['Long',70,70,180])
+ const gel={...f,service:'gel',cat:1,length:0}
+ assert.equal(quote(db.config,gel).detail,'')
+ assert.equal(quote(db.config,{...gel,remove:true}).detail,'Soak-off')
+ const tier=quote(db.config,{...gel,design:1})
+ assert.deepEqual([tier.detail,tier.price,tier.max,tier.mins],['Classy Baddie',40,45,80])
+})
+test('Old menus lose the solid color default without changing custom descriptions, tiers or saved appointments',async()=>{
+ const {mkdtemp,rm,mkdir,writeFile}=await import('node:fs/promises')
+ const {tmpdir}=await import('node:os')
+ const {join}=await import('node:path')
+ const old=process.cwd(),dir=await mkdtemp(join(tmpdir(),'nailed-menu-'))
+ const previous=process.env.NAILED_DEV
+ try{
+   process.chdir(dir)
+   process.env.NAILED_DEV='1'
+   const {read,update}=await import('../lib/storage.js?old-menu')
+   const legacy=initial()
+   legacy.config.revision=8
+   legacy.config.designs[0].name='Solid color'
+   legacy.config.designs[1].price=12
+   legacy.config.designs.push({name:'Signature',price:55,max:70,mins:90})
+   legacy.config.services[0].description='Custom acrylic description'
+   legacy.config.services[1].description='Lightweight polygel extensions with a sculpted shape and smooth gel finish. Includes prep and a solid color. Choose your length and add a design to personalize your set.'
+   legacy.bookings.push({detail:'Long · Solid color',price:70})
+   await mkdir('.local')
+   await writeFile('.local/records.json',JSON.stringify(legacy))
+   await update(()=>{})
+   const {db}=await read()
+   assert.equal(db.config.revision,9)
+   assert.equal(db.config.services[0].description,'Custom acrylic description')
+   assert.doesNotMatch(JSON.stringify(db.config),/solid color|one gel color/i)
+   assert.deepEqual(db.config.designs.slice(1),legacy.config.designs.slice(1))
+   assert.deepEqual(db.bookings,legacy.bookings)
+ }finally{
+   process.chdir(old)
+   if(previous===undefined)delete process.env.NAILED_DEV
+   else process.env.NAILED_DEV=previous
+   await rm(dir,{recursive:true,force:true})
+ }
+})
 test('campus travel, design ranges and soak-off stack',()=>{
  const q=quote(startConfig,{...f,cat:2,remove:true,design:2})
  assert.deepEqual([q.price,q.max,q.mins],[115,120,280])

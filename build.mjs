@@ -3,11 +3,13 @@ import sharp from 'sharp'
 import {createHash} from 'node:crypto'
 mkdirSync('dist',{recursive:true})
 cpSync('public','dist',{recursive:true})
-// A new email setup link must load the matching settings code, even in a
-// previously installed copy of Nailed Admin.
+// Refresh booking and settings code in previously installed copies of Nailed.
 const asset=path=>readFileSync('dist/'+path,'utf8')
 const version=path=>path+'?v='+createHash('sha256').update(asset(path)).digest('hex').slice(0,12)
-writeFileSync('dist/admin.js',asset('admin.js').replace('mail-settings.js',version('mail-settings.js')))
+for(const page of ['admin.js','client.js']){
+ writeFileSync('dist/'+page,asset(page).replace('model.js',version('model.js')).replace('mail-settings.js',version('mail-settings.js')))
+}
+writeFileSync('dist/index.html',asset('index.html').replace('/client.js','/'+version('client.js')))
 writeFileSync('dist/admin.html',asset('admin.html').replace('/admin.js','/'+version('admin.js')).replace('/studio.css','/'+version('studio.css')))
 let licenses=''
 for(const f of ['dm-sans','bodoni-moda']){

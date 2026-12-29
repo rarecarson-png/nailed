@@ -188,7 +188,8 @@ function draw(n=step){
  const s=c.services.find(x=>x.id===f.service)
  html+=`<h2>${esc(s.name)}</h2>`
  if(useLength(s))html+='<div class="label">Length</div><div class="slots">'+c.lengths.map((l,i)=>`<button class="slot" data-length="${i}" aria-pressed="${f.length===i}">${l.name}<small>${money(s.price+l.price+(f.cat===2?c.travel.price:0))}</small><small>${duration(s.mins+l.mins+(f.cat===2?c.travel.mins:0))}</small></button>`).join('')+'</div>'
- if(useArt(s))html+='<div class="label">Nail art</div>'+c.designs.map((t,i)=>`<button class="choice" data-design="${i}" aria-pressed="${f.design===i}"><b>${i?'Tier '+i+' · ':''}${esc(t.name)}</b><span style="margin-left:auto">${i?'+'+money(t.price,t.max):'Included'}${i?'<small>+'+duration(t.mins)+'</small>':''}</span></button>`).join('')
+ if(useArt(s))html+=`<div class="row"><div class="label">Nail art (optional)</div><span id="clearArt" ${f.design?'':'hidden'}><button class="line-link" data-clear-art>Clear nail art</button></span></div>`+
+   c.designs.slice(1).map((t,i)=>`<button class="choice" data-design="${i+1}" aria-pressed="${f.design===i+1}"><b>Tier ${i+1} · ${esc(t.name)}</b><span style="margin-left:auto">+${money(t.price,t.max)}<small>+${duration(t.mins)}</small></span></button>`).join('')
  if(useRemoval(s)&&c.removal.active)html+=`<label class="check"><input id="remove" type="checkbox" ${f.remove?'checked':''}>Add soak-off of Aniyah’s work (+${money(c.removal.price)} · ${duration(c.removal.mins)})</label>`
  if(f.member)html+=couponOptions(f.coupon)
  html+=`<div id="estimate">${summary(q())}</div><p>Send your inspiration to Aniyah for an exact quote.</p><div class="forward">${next(preferred?'Review date & time':'Choose date & time')}</div>`
@@ -295,7 +296,14 @@ document.addEventListener('click',async e=>{
  }
  if('cat' in d){f.cat=+d.cat;return draw(3)}
  if(d.service){Object.assign(f,{service:d.service,length:0,design:0,remove:false});return draw(4)}
- for(const key of ['length','design','time'])if(key in d){
+ if('design' in d||'clearArt' in d){
+   f.design='clearArt' in d||f.design===+d.design?0:+d.design
+   modal.querySelectorAll('[data-design]').forEach(x=>x.setAttribute('aria-pressed',String(+x.dataset.design===f.design)))
+   $('#clearArt').hidden=!f.design
+   $('#estimate').innerHTML=summary(q())
+   return
+ }
+ for(const key of ['length','time'])if(key in d){
    f[key==='time'?'start':key]=+d[key]
    document.querySelectorAll('[data-'+key+']').forEach(x=>x.setAttribute('aria-pressed',String(x===el)))
    if(key==='time'){

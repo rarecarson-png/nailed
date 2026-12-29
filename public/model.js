@@ -8,15 +8,15 @@ export const startConfig = {
   announcements:{enabled:false,bookingDialog:true,once:true,title:'Welcome to Nailed',message:'Please review the booking policies before reserving your appointment.',button:'View services',bookingNote:'',afterNote:''},
   revision:1, open:true, deposit:15, phone:'9082660209',
   services: [
-    {id:'acrylic',name:'Acrylic full set',group:0,active:true,price:50,mins:120,description:'A full set of acrylic extensions shaped to your preference, with cuticle prep and one gel color. Choose short, medium or long, then add a nail art tier for French tips, patterns or charms.'},
-    {id:'poly',name:'Polygel full set',group:0,active:true,price:55,mins:120,description:'Lightweight polygel extensions with a sculpted shape and smooth gel finish. Includes prep and a solid color. Choose your length and add a design to personalize your set.'},
+    {id:'acrylic',name:'Acrylic full set',group:0,active:true,price:50,mins:120,description:'A full set of acrylic extensions with cuticle prep and your choice of shape. Choose short, medium or long. Add a nail art tier for French tips, patterns or charms.'},
+    {id:'poly',name:'Polygel full set',group:0,active:true,price:55,mins:120,description:'Lightweight polygel extensions with nail prep, a sculpted shape and a smooth gel finish. Choose your length and add a design to personalize your set.'},
     {id:'fill',name:'Acrylic fill-in',group:0,active:true,price:40,mins:90,description:'Refresh grown-out acrylics with new product at the base, reshaping and fresh gel color. Available only on my work, 2–3 weeks after your last appointment. Choose your current length.'},
     {id:'gel',name:'Gel manicure',group:1,active:true,price:30,mins:60,description:'Shaping, cuticle care and glossy gel polish on your natural nails. Ideal for a clean, polished look without adding length. Select a design tier for nail art.'},
     {id:'builder',name:'Builder gel overlay',group:1,active:true,price:45,mins:90,description:'A structured builder gel overlay to support your natural nails while they grow. Includes shaping, cuticle care and gel color. This service keeps your natural length.'},
     {id:'model',name:'Freestyle model set',group:3,active:true,price:85,mins:210,description:'Give me creative freedom to try a new design. The price includes the length and art I choose. Please allow time for photos and be comfortable with your hands being featured on my page.'}
   ],
   lengths:[{name:'Short',price:0,mins:0},{name:'Medium',price:10,mins:30},{name:'Long',price:20,mins:60}],
-  designs:[{name:'Solid color',price:0,max:0,mins:0},{name:'Classy Baddie',price:10,max:15,mins:20},{name:'Pretty Luxe',price:20,max:25,mins:40},{name:'Maximalist',price:35,max:50,mins:60}],
+  designs:[{name:'No nail art',price:0,max:0,mins:0},{name:'Classy Baddie',price:10,max:15,mins:20},{name:'Pretty Luxe',price:20,max:25,mins:40},{name:'Maximalist',price:35,max:50,mins:60}],
   travel:{price:10,mins:30,active:true}, removal:{price:15,mins:30,active:true},
   policies:[
     'Give at least 48 hours’ notice to cancel or reschedule.',
@@ -63,7 +63,7 @@ export function quote(c,f){
  if(f.remove)add.push(c.removal)
  const price=add.reduce((n,x)=>n+x.price,s.price)
  const mins=add.reduce((n,x)=>n+x.mins,s.mins)
- return {service:s.name,detail:[useLength(s)&&length.name,useArt(s)&&design.name,f.remove&&'Soak-off'].filter(Boolean).join(' · '),place:f.cat===2?'Winthrop University':'Fort Mill, SC',price,max:price+design.max-design.price,mins,deposit:c.deposit}
+ return {service:s.name,detail:[useLength(s)&&length.name,f.design>0&&design.name,f.remove&&'Soak-off'].filter(Boolean).join(' · '),place:f.cat===2?'Winthrop University':'Fort Mill, SC',price,max:price+design.max-design.price,mins,deposit:c.deposit}
 }
 export const collides=(a,b)=>a.date===b.date&&a.start<b.start+b.mins&&b.start<a.start+a.mins
 export function hoursOn(c,date){
